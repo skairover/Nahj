@@ -9,11 +9,7 @@ const sizes = { sm: "sm:max-w-md", md: "sm:max-w-xl", lg: "sm:max-w-3xl" };
 const FOCUSABLE =
   'a[href],button:not(:disabled),textarea:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex]:not([tabindex="-1"])';
 
-/**
- * Accessible dialog. A bottom sheet on phones, a centred panel from `sm` up.
- * Closes on Escape and on a click outside, traps focus, locks page scroll and
- * returns focus to the element that opened it.
- */
+
 export default function Modal({
   open,
   onClose,

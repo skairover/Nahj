@@ -129,7 +129,7 @@ export default function MessageList({
         behavior: "smooth",
       });
     }
-  }, [messages, typing]);
+  }, [messages, typing, loadingOlder]);
 
   const messageList = messages || [];
 

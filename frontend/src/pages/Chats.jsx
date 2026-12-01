@@ -140,6 +140,8 @@ export default function Chats() {
     loadOlderMessages,
     setReplyingTo,
     currentUserId,
+    loadingOlder,
+      loadConversations,
   } = useChat();
   const [wallpaper, setWallpaper] = useState(null);
   const [showWallpaperPicker, setShowWallpaperPicker] = useState(false);
@@ -260,6 +262,12 @@ export default function Chats() {
     });
 
     const conversation = await res.json();
+    if (!res.ok || !conversation?._id) {
+  throw new Error(conversation.message || "Failed to create conversation");
+}
+
+await loadConversations();
+
 
     navigate(`/chat/${conversation._id}`);
     setSearch("");
@@ -447,6 +455,7 @@ export default function Chats() {
               typing={typing}
               loadingConv={loadingConv}
               loadOlderMessages={loadOlderMessages}
+              loadingOlder={loadingOlder}
               reactToMessage={reactToMessage}
               editMessage={editMessage}
               deleteMessage={deleteMessage}
