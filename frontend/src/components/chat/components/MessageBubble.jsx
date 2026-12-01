@@ -340,7 +340,7 @@ export default function MessageBubble({
               } ${
                 mine
                   ? "border-transparent bg-brand text-brand-ink"
-                  : "border-line bg-raised text-brand"
+                  : "border-line bg-raised text-ink"
               }`}
             >
               {/* LEFT SECTION: Message content */}
