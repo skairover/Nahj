@@ -68,7 +68,6 @@ export default function ResourceCard({
   const [likesCount, setLikesCount] = useState(resource.likesCount || 0);
   const [isLiking, setIsLiking] = useState(false);
 
-
   const handleBookmarkToggle = async () => {
     if (isBookmarking) return;
 
@@ -145,7 +144,11 @@ export default function ResourceCard({
       window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
     } catch (error) {
       console.error("Resource download error:", error);
-      toast.error("Unable to download this resource");
+      if (error.code !== "ERR_NETWORK") {
+        toast.error(
+          error.response?.data?.message || "Unable to download this resource",
+        );
+      }
     } finally {
       setIsDownloading(false);
     }
@@ -165,7 +168,10 @@ export default function ResourceCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-3">
             <Tag>{typeLabels[resource.type] || "Resource"}</Tag>
             {meta.map((item, index) => (
-              <span key={`${item}-${index}`} className={index === 0 ? "font-medium text-ink-2" : undefined}>
+              <span
+                key={`${item}-${index}`}
+                className={index === 0 ? "font-medium text-ink-2" : undefined}
+              >
                 {item}
               </span>
             ))}
@@ -194,7 +200,9 @@ export default function ResourceCard({
             <span className="min-w-0 truncate font-mono">
               {resource.file?.originalName || "Attached file"}
             </span>
-            <span className="shrink-0 font-mono">{formatFileSize(resource.file?.size)}</span>
+            <span className="shrink-0 font-mono">
+              {formatFileSize(resource.file?.size)}
+            </span>
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -205,8 +213,9 @@ export default function ResourceCard({
                 size={24}
               />
               <p className="min-w-0 truncate text-xs text-ink-3">
-                <span className="font-medium text-ink-2">{author.name || "Nahj student"}</span>
-                {" "}
+                <span className="font-medium text-ink-2">
+                  {author.name || "Nahj student"}
+                </span>{" "}
                 shared on {formatDate(resource.createdAt)}
               </p>
             </div>
@@ -218,11 +227,17 @@ export default function ResourceCard({
                 onClick={handleBookmarkToggle}
                 loading={isBookmarking}
                 aria-pressed={isBookmarked}
-                aria-label={isBookmarked ? "Remove from saved" : "Save for later"}
+                aria-label={
+                  isBookmarked ? "Remove from saved" : "Save for later"
+                }
                 className={isBookmarked ? "text-brand-strong" : undefined}
               >
                 {!isBookmarking &&
-                  (isBookmarked ? <BookmarkCheck size={18} /> : <Bookmark size={18} />)}
+                  (isBookmarked ? (
+                    <BookmarkCheck size={18} />
+                  ) : (
+                    <Bookmark size={18} />
+                  ))}
               </Button>
 
               {showLike && (
@@ -236,13 +251,23 @@ export default function ResourceCard({
                   className={isLiked ? "text-brand-strong" : undefined}
                 >
                   {!isLiking && (
-                    <Heart size={16} className={isLiked ? "fill-current" : undefined} aria-hidden="true" />
+                    <Heart
+                      size={16}
+                      className={isLiked ? "fill-current" : undefined}
+                      aria-hidden="true"
+                    />
                   )}
                   <span className="tabular-nums">{likesCount}</span>
                 </Button>
               )}
 
-              <Button variant="secondary" size="sm" onClick={handleDownload} loading={isDownloading} className="ml-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleDownload}
+                loading={isDownloading}
+                className="ml-1"
+              >
                 {!isDownloading && <Download size={16} aria-hidden="true" />}
                 {isDownloading ? "Downloading" : "Download"}
               </Button>
