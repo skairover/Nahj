@@ -45,8 +45,6 @@ app.use("/api/resources", resourceRoutes);
 app.use("/api/questions", questionRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/rooms", roomRoutes);
-// Legacy local upload files remain available during migration. New uploads
-// are stored in R2 and use their absolute R2_PUBLIC_URL values.
 app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 app.get("/", (req, res) => {
@@ -66,9 +64,14 @@ socketHandler(io);
 app.set("io", io);
 
 connectDB()
-  .then(async () => {
-    // Clear stale online statuses from the previous server session.
-    await User.updateMany(
+  .then(() => {
+    const PORT = process.env.PORT || 5000;
+
+    server.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server listening on port ${PORT}`);
+    });
+
+    User.updateMany(
       { isOnline: true },
       {
         $set: {
@@ -76,12 +79,11 @@ connectDB()
           lastSeen: new Date(),
         },
       },
-    );
-
-    server.listen(process.env.PORT || 5000, () => {
-      console.log("Server started");
+    ).catch((err) => {
+      console.error("Failed to clear stale online statuses:", err);
     });
   })
   .catch((err) => {
-    console.error(err);
+    console.error("Database connection failed:", err);
+    process.exit(1);
   });
