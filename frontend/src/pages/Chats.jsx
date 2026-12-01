@@ -49,16 +49,13 @@ export default function Chats() {
   useEffect(() => {
     const query = search.trim();
 
-    if (!query) {
-      setSearchResults([]);
-      setSearchLoading(false);
-      return;
-    }
+    if (!query) return;
 
-    setSearchLoading(true);
-    setSearchResults([]);
+    const controller = new AbortController();
 
     const timeout = setTimeout(async () => {
+      setSearchResults([]);
+
       try {
         const token = localStorage.getItem("token");
 
@@ -68,6 +65,7 @@ export default function Chats() {
             headers: {
               Authorization: `Bearer ${token}`,
             },
+            signal: controller.signal,
           },
         );
 
@@ -76,14 +74,21 @@ export default function Chats() {
         const data = await res.json();
         setSearchResults(data);
       } catch (error) {
-        console.error("User search failed:", error);
-        setSearchResults([]);
+        if (error.name !== "AbortError") {
+          console.error("User search failed:", error);
+          setSearchResults([]);
+        }
       } finally {
-        setSearchLoading(false);
+        if (!controller.signal.aborted) {
+          setSearchLoading(false);
+        }
       }
     }, 300);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [search, API_URL]);
 
   const onImagePicked = (file) => {
@@ -141,28 +146,32 @@ export default function Chats() {
     setReplyingTo,
     currentUserId,
     loadingOlder,
-      loadConversations,
+    loadConversations,
   } = useChat();
   const [wallpaper, setWallpaper] = useState(null);
   const [showWallpaperPicker, setShowWallpaperPicker] = useState(false);
 
   // Load the wallpaper belonging to the selected conversation.
-  useEffect(() => {
-    if (!selectedId) {
-      setWallpaper(null);
-      return;
-    }
+useEffect(() => {
+  let nextWallpaper = null;
 
+  if (selectedId) {
     const key = `nahj:chat-wallpaper:${selectedId}`;
 
     try {
       const saved = localStorage.getItem(key);
-      setWallpaper(saved ? JSON.parse(saved) : null);
+      nextWallpaper = saved ? JSON.parse(saved) : null;
     } catch (error) {
       console.error("Could not load chat wallpaper:", error);
-      setWallpaper(null);
     }
-  }, [selectedId]);
+  }
+
+  const timeout = setTimeout(() => {
+    setWallpaper(nextWallpaper);
+  }, 0);
+
+  return () => clearTimeout(timeout);
+}, [selectedId]);
 
   // Save or reset the selected conversation's wallpaper.
   const changeWallpaper = (nextWallpaper) => {
@@ -263,11 +272,10 @@ export default function Chats() {
 
     const conversation = await res.json();
     if (!res.ok || !conversation?._id) {
-  throw new Error(conversation.message || "Failed to create conversation");
-}
+      throw new Error(conversation.message || "Failed to create conversation");
+    }
 
-await loadConversations();
-
+    await loadConversations();
 
     navigate(`/chat/${conversation._id}`);
     setSearch("");
@@ -293,7 +301,7 @@ await loadConversations();
 
       {/* ---------------- SIDEBAR ---------------- */}
       <div
-        className={`scrollbar-thin flex w-full min-w-[320px] flex-col border-r border-line bg-surface md:max-w-[380px] ${
+        className={`scrollbar-thin flex w-full min-w-[320px] flex-col border-r border-line bg-surface md:max-w-95 ${
           mobileView === "chat" ? "hidden" : "flex"
         }`}
       >
@@ -319,7 +327,10 @@ await loadConversations();
 
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setSearchLoading(Boolean(e.target.value.trim()));
+              }}
               placeholder="Search"
               aria-label="Search conversations and people"
               className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3"
@@ -328,7 +339,10 @@ await loadConversations();
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => {
+                  setSearch("");
+                  setSearchLoading(false);
+                }}
                 aria-label="Clear search"
                 className="text-ink-3 transition-colors hover:text-ink"
               >
@@ -357,14 +371,14 @@ await loadConversations();
                     onClick={() => navigate(`/profile/${user._id}`)}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   >
-<Avatar
-  name={user.name}
-  avatar={user.avatar}
-  color={user.color || "#2563EB"}
-  online={user.isOnline}
-  theme={NAHJ_THEME}
-  size={40}
-/>
+                    <Avatar
+                      name={user.name}
+                      avatar={user.avatar}
+                      color={user.color || "#2563EB"}
+                      online={user.isOnline}
+                      theme={NAHJ_THEME}
+                      size={40}
+                    />
 
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-ink">

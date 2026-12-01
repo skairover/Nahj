@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import User from "./models/User.js";
 import Conversation from "./models/Conversation.js";
+import mongoose from "mongoose";
 
 // userId -> Set of connected socket IDs
 const userSockets = new Map();
@@ -131,27 +132,63 @@ export default function socketHandler(io) {
     if (wasOffline) {
       queuePresenceUpdate(io, userId);
     }
+socket.data.activeConversationId = null;
 
-    socket.on("join-conversation", (conversationId) => {
-      socket.join(conversationId);
+socket.on("join-conversation", async (conversationId, ack = () => {}) => {
+  const id = String(conversationId || "");
+
+  if (!mongoose.isValidObjectId(id)) {
+    return ack({ ok: false, message: "Invalid conversation ID" });
+  }
+
+  try {
+    const conversation = await Conversation.exists({
+      _id: id,
+      participants: userId,
     });
-    socket.on("typing", ({ conversationId } = {}) => {
-      if (!conversationId) return;
 
-      socket.to(String(conversationId)).emit("user-typing", {
-        conversationId: String(conversationId),
-        userId: String(socket.user.userId),
-      });
-    });
+    if (!conversation) {
+      return ack({ ok: false, message: "Not authorized" });
+    }
 
-    socket.on("stop-typing", ({ conversationId } = {}) => {
-      if (!conversationId) return;
+    // Leave the previously active conversation room.
+    const previousId = socket.data.activeConversationId;
 
-      socket.to(String(conversationId)).emit("user-stopped-typing", {
-        conversationId: String(conversationId),
-        userId: String(socket.user.userId),
-      });
-    });
+    if (previousId && previousId !== id) {
+      socket.leave(previousId);
+    }
+
+    socket.join(id);
+    socket.data.activeConversationId = id;
+
+    ack({ ok: true });
+  } catch (error) {
+    console.error("Join conversation error:", error);
+    ack({ ok: false, message: "Could not join conversation" });
+  }
+});
+
+socket.on("typing", ({ conversationId } = {}) => {
+  const id = String(conversationId || "");
+
+  if (!id || id !== socket.data.activeConversationId) return;
+
+  socket.to(id).emit("user-typing", {
+    conversationId: id,
+    userId,
+  });
+});
+
+socket.on("stop-typing", ({ conversationId } = {}) => {
+  const id = String(conversationId || "");
+
+  if (!id || id !== socket.data.activeConversationId) return;
+
+  socket.to(id).emit("user-stopped-typing", {
+    conversationId: id,
+    userId,
+  });
+});
 
     socket.on("join-voice-room", ({ roomId }) => {
       console.log(`User ${userId} joined voice room ${roomId}`);

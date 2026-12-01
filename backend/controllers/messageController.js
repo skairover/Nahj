@@ -1,9 +1,27 @@
 import Message from "../models/Message.js";
 import Conversation from "../models/Conversation.js";
+import mongoose from "mongoose";
 
 export async function getMessages(req, res) {
   try {
     const { conversationId } = req.params;
+
+    if (!mongoose.isValidObjectId(conversationId)) {
+      return res.status(400).json({
+        message: "Invalid conversation ID",
+      });
+    }
+
+    const conversation = await Conversation.findOne({
+      _id: conversationId,
+      participants: req.user.userId,
+    }).select("_id");
+
+    if (!conversation) {
+      return res.status(404).json({
+        message: "Conversation not found",
+      });
+    }
 
     const messages = await Message.find({
       conversation: conversationId,
@@ -19,13 +37,16 @@ export async function getMessages(req, res) {
       })
       .sort({ createdAt: 1 });
 
-    res.json(messages);
+    return res.json(messages);
   } catch (err) {
-    res.status(500).json({
-      message: err.message,
+    console.error("Get messages error:", err);
+
+    return res.status(500).json({
+      message: "Failed to load messages",
     });
   }
 }
+
 export async function sendMessage(req, res) {
   try {
     const {
@@ -91,7 +112,10 @@ export async function sendMessage(req, res) {
       });
     }
 
-    const conversation = await Conversation.findById(conversationId);
+    const conversation = await Conversation.findOne({
+      _id: conversationId,
+      participants: req.user.userId,
+    });
 
     if (!conversation) {
       return res.status(404).json({
@@ -175,8 +199,10 @@ export async function deleteMessage(req, res) {
       });
     }
 
-    const conversation = await Conversation.findById(message.conversation);
-
+    const conversation = await Conversation.findOne({
+      _id: message.conversation,
+      participants: req.user.userId,
+    });
     if (!conversation) {
       return res.status(404).json({
         message: "Conversation not found",
@@ -347,6 +373,17 @@ export async function updateMessage(req, res) {
       });
     }
 
+    const conversation = await Conversation.findOne({
+      _id: message.conversation,
+      participants: req.user.userId,
+    });
+
+    if (!conversation) {
+      return res.status(404).json({
+        message: "Message not found",
+      });
+    }
+
     // Only the original sender can edit the message.
     if (message.sender.toString() !== req.user.userId) {
       return res.status(403).json({
@@ -376,9 +413,6 @@ export async function updateMessage(req, res) {
           select: "name",
         },
       });
-
-    // Synchronize the edit with all conversation participants.
-    const conversation = await Conversation.findById(message.conversation);
 
     const io = req.app.get("io");
 
