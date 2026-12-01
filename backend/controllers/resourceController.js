@@ -1,0 +1,474 @@
+import mongoose from "mongoose";
+import { access } from "fs/promises";
+import path from "path";
+import { Readable } from "node:stream";
+import Resource from "../models/Resource.js";
+import User from "../models/User.js";
+import Bookmark from "../models/Bookmark.js";
+import { randomUUID } from "node:crypto";
+import {
+  deleteCloudinaryAsset,
+  getAuthenticatedDownloadUrl,
+  uploadBuffer,
+} from "../services/cloudinary.js";
+
+const resourceTypes = new Set([
+  "summary",
+  "exam",
+  "lecture",
+  "exercise",
+  "project",
+  "other",
+]);
+
+const authorFields = "name username avatar color university faculty department";
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function cleanText(value, maxLength = 150) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
+function parseTags(value) {
+  const values = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+
+  return [
+    ...new Set(
+      values.map((tag) => cleanText(tag, 30).toLowerCase()).filter(Boolean),
+    ),
+  ].slice(0, 10);
+}
+
+
+// GET /api/resources
+export async function getResources(req, res) {
+  try {
+    const {
+      q = "",
+      type,
+      module,
+      university,
+      faculty,
+      department,
+      semester,
+      sort = "newest",
+    } = req.query;
+
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      40,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 12),
+    );
+    const filter = {};
+
+    if (type) {
+      const normalizedType = String(type).trim().toLowerCase();
+      if (!resourceTypes.has(normalizedType)) {
+        return res.status(400).json({ message: "Invalid resource type" });
+      }
+      filter.type = normalizedType;
+    }
+
+    for (const [field, value] of Object.entries({
+      module,
+      university,
+      faculty,
+      department,
+      semester,
+    })) {
+      const normalizedValue = cleanText(value, 150);
+      if (normalizedValue) {
+        filter[field] = { $regex: escapeRegex(normalizedValue), $options: "i" };
+      }
+    }
+
+    const search = cleanText(q, 100);
+    if (search) {
+      const expression = { $regex: escapeRegex(search), $options: "i" };
+      filter.$or = [
+        { title: expression },
+        { description: expression },
+        { module: expression },
+        { tags: expression },
+      ];
+    }
+
+    const sortOptions = {
+      newest: { createdAt: -1 },
+      downloads: { downloads: -1, createdAt: -1 },
+    };
+
+    const sortOrder = sortOptions[sort] || sortOptions.newest;
+    const [resources, total] = await Promise.all([
+      Resource.find(filter)
+        .populate("author", authorFields)
+        .sort(sortOrder)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Resource.countDocuments(filter),
+    ]);
+    const bookmarkedIds = await Bookmark.distinct("resource", {
+      user: req.user.userId,
+      resource: {
+        $in: resources.map((resource) => resource._id),
+      },
+    });
+
+    const bookmarkedSet = new Set(bookmarkedIds.map((id) => String(id)));
+
+    const resourcesWithBookmarkStatus = resources.map((resource) => {
+      const { likes = [], ...resourceData } = resource;
+
+      return {
+        ...resourceData,
+        likesCount: likes.length,
+        isLiked: likes.some(
+          (userId) => String(userId) === String(req.user.userId),
+        ),
+        isBookmarked: bookmarkedSet.has(String(resource._id)),
+      };
+    });
+
+    return res.json({
+      resources: resourcesWithBookmarkStatus,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    console.error("Get resources error:", error);
+    return res.status(500).json({ message: "Failed to retrieve resources" });
+  }
+}
+
+// GET /api/resources/:id
+export async function getResourceById(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid resource ID" });
+    }
+
+    const resource = await Resource.findById(id)
+      .populate("author", authorFields)
+      .lean();
+
+    if (!resource) {
+      return res.status(404).json({ message: "Resource not found" });
+    }
+    const isBookmarked = await Bookmark.exists({
+      user: req.user.userId,
+      resource: id,
+    });
+
+    const { likes = [], ...resourceData } = resource;
+
+    return res.json({
+      resource: {
+        ...resourceData,
+        likesCount: likes.length,
+        isLiked: likes.some(
+          (userId) => String(userId) === String(req.user.userId),
+        ),
+        isBookmarked: Boolean(isBookmarked),
+      },
+    });
+  } catch (error) {
+    console.error("Get resource error:", error);
+    return res.status(500).json({ message: "Failed to retrieve resource" });
+  }
+}
+
+// POST /api/resources
+export async function createResource(req, res) {
+  let uploadedAsset = null;
+
+  try {
+    if (!req.file?.buffer) {
+      return res.status(400).json({ message: "Please attach a file" });
+    }
+
+    const title = cleanText(req.body.title, 120);
+    const module = cleanText(req.body.module, 100);
+    const type = cleanText(req.body.type, 30).toLowerCase();
+
+    if (!title || !module || !resourceTypes.has(type)) {
+      return res.status(400).json({
+        message: "Title, module and a valid resource type are required",
+      });
+    }
+
+    const author = await User.findById(req.user.userId).select(
+      "university faculty department academicYear",
+    );
+
+    if (!author) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const originalName = path.basename(req.file.originalname);
+    const extension = path.extname(originalName).toLowerCase();
+
+    if (!extension) {
+      return res.status(400).json({ message: "The uploaded file has no extension" });
+    }
+
+    const requestedAcademicYear = req.body.academicYear
+      ? Number(req.body.academicYear)
+      : author.academicYear;
+    const examYear = req.body.examYear ? Number(req.body.examYear) : undefined;
+
+    // Academic files are uploaded as authenticated raw assets. The original
+    // file is not publicly accessible through its Cloudinary delivery URL.
+    uploadedAsset = await uploadBuffer(req.file.buffer, {
+      resource_type: "raw",
+      type: "authenticated",
+      public_id: `nahj/resources/${randomUUID()}${extension}`,
+      overwrite: false,
+    });
+
+    const resource = await Resource.create({
+      title,
+      description: cleanText(req.body.description, 1000),
+      type,
+      module,
+      professor: cleanText(req.body.professor, 100),
+      university:
+        cleanText(req.body.university, 150) || author.university || "",
+      faculty: cleanText(req.body.faculty, 150) || author.faculty || "",
+      department:
+        cleanText(req.body.department, 150) || author.department || "",
+      semester: cleanText(req.body.semester, 20),
+      academicYear: requestedAcademicYear,
+      examYear,
+      tags: parseTags(req.body.tags),
+      file: {
+        url: uploadedAsset.secure_url,
+        cloudinaryPublicId: uploadedAsset.public_id,
+        cloudinaryResourceType: "raw",
+        cloudinaryDeliveryType: "authenticated",
+        cloudinaryFormat: extension.slice(1),
+        originalName,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+      },
+      author: author._id,
+    });
+
+    await resource.populate("author", authorFields);
+
+    return res.status(201).json({
+      message: "Resource uploaded successfully",
+      resource,
+    });
+  } catch (error) {
+    if (uploadedAsset?.public_id) {
+      try {
+        await deleteCloudinaryAsset(uploadedAsset.public_id, {
+          resourceType: "raw",
+          deliveryType: "authenticated",
+        });
+      } catch (cleanupError) {
+        console.error("Could not clean up failed resource upload:", cleanupError.message);
+      }
+    }
+
+    console.error("Create resource error:", error);
+
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ message: error.message });
+    }
+
+    return res.status(502).json({
+      message: "Failed to upload resource. Please try again.",
+    });
+  }
+}
+
+// GET /api/resources/:id/download
+export async function downloadResource(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid resource ID" });
+    }
+
+    const resource = await Resource.findById(id).select("file downloads");
+
+    if (!resource) {
+      return res.status(404).json({ message: "Resource not found" });
+    }
+
+    if (!resource.file?.url) {
+      return res.status(404).json({
+        message: "Resource file information is missing",
+      });
+    }
+
+    // New Cloudinary resources are private and downloaded through a short-lived
+    // signed URL generated only after the authenticated API route is reached.
+    if (resource.file.cloudinaryPublicId) {
+      const downloadUrl = getAuthenticatedDownloadUrl({
+        publicId: resource.file.cloudinaryPublicId,
+        format: resource.file.cloudinaryFormat,
+        resourceType: resource.file.cloudinaryResourceType || "raw",
+        deliveryType: resource.file.cloudinaryDeliveryType || "authenticated",
+        expiresInSeconds: 300,
+      });
+
+      const upstream = await fetch(downloadUrl);
+      if (!upstream.ok || !upstream.body) {
+        console.error("Cloudinary resource download failed:", upstream.status);
+        return res.status(502).json({
+          message: "The file provider could not deliver this resource.",
+        });
+      }
+
+      resource.downloads += 1;
+      await resource.save();
+
+      res.setHeader("Content-Type", resource.file.mimeType || "application/octet-stream");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename*=UTF-8''${encodeURIComponent(resource.file.originalName || "nahj-resource")}`,
+      );
+      const contentLength = upstream.headers.get("content-length");
+      if (contentLength) res.setHeader("Content-Length", contentLength);
+
+      const downloadStream = Readable.fromWeb(upstream.body);
+      downloadStream.on("error", (streamError) => {
+        console.error("Resource download stream error:", streamError);
+        if (!res.headersSent) {
+          res.status(502).json({ message: "The resource download was interrupted." });
+        } else {
+          res.destroy(streamError);
+        }
+      });
+      return downloadStream.pipe(res);
+    }
+
+    // Backward compatibility for files uploaded before Cloudinary migration.
+    const filename = path.basename(resource.file.url.split("?")[0]);
+    const filePath = path.resolve(
+      process.cwd(),
+      "uploads",
+      "resources",
+      filename,
+    );
+
+    try {
+      await access(filePath);
+    } catch {
+      return res.status(404).json({
+        message: "The resource file is unavailable. It may need to be migrated.",
+      });
+    }
+
+    resource.downloads += 1;
+    await resource.save();
+    return res.download(filePath, resource.file.originalName);
+  } catch (error) {
+    console.error("Download resource error:", error);
+    return res.status(500).json({
+      message: "Failed to download resource",
+    });
+  }
+}
+
+// POST /api/resources/:id/like
+export async function likeResource(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid resource ID",
+      });
+    }
+
+    const resource = await Resource.findByIdAndUpdate(
+      id,
+      {
+        $addToSet: {
+          likes: req.user.userId,
+        },
+      },
+      {
+       returnDocument: "after",
+      },
+    ).select("likes");
+
+    if (!resource) {
+      return res.status(404).json({
+        message: "Resource not found",
+      });
+    }
+
+    return res.json({
+      message: "Resource liked successfully",
+      isLiked: true,
+      likesCount: resource.likes.length,
+    });
+  } catch (error) {
+    console.error("Like resource error:", error);
+
+    return res.status(500).json({
+      message: "Failed to like resource",
+    });
+  }
+}
+
+// DELETE /api/resources/:id/like
+export async function unlikeResource(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid resource ID",
+      });
+    }
+
+    const resource = await Resource.findByIdAndUpdate(
+      id,
+      {
+        $pull: {
+          likes: req.user.userId,
+        },
+      },
+      {
+       returnDocument: "after",
+      },
+    ).select("likes");
+
+    if (!resource) {
+      return res.status(404).json({
+        message: "Resource not found",
+      });
+    }
+
+    return res.json({
+      message: "Like removed successfully",
+      isLiked: false,
+      likesCount: resource.likes.length,
+    });
+  } catch (error) {
+    console.error("Unlike resource error:", error);
+
+    return res.status(500).json({
+      message: "Failed to remove like",
+    });
+  }
+}
