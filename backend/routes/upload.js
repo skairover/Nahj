@@ -6,8 +6,6 @@ import { uploadBuffer } from "../services/cloudinary.js";
 
 const router = express.Router();
 
-// Voice recordings are uploaded to Cloudinary's video resource type.
-// Cloudinary uses the video resource type for audio files.
 router.post("/audio", auth, uploadAudio, async (req, res) => {
   try {
     if (!req.file?.buffer) {

@@ -1,5 +1,12 @@
 import { useRef, useEffect, useState } from "react";
-import { Paperclip, ImageIcon, Smile, Send, X } from "lucide-react";
+import {
+  Paperclip,
+  ImageIcon,
+  Smile,
+  Send,
+  X,
+  LoaderCircle,
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { createPortal } from "react-dom";
 import VoiceRecorder from "./VoiceRecorder";
@@ -35,6 +42,8 @@ export default function MessageComposer({
   const emojiPickerRef = useRef(null);
 
   const [emojiPosition, setEmojiPosition] = useState(null);
+  const [isSending, setIsSending] = useState(false);
+  const sendingRef = useRef(false);
   const calculateEmojiPosition = () => {
     const button = emojiButtonRef.current;
     if (!button) return null;
@@ -172,24 +181,32 @@ export default function MessageComposer({
     });
   };
 
-const handleSend = () => {
-  if (!draft.trim() && !pendingImage && !pendingAudio && !pendingFile) return;
+  const handleSend = async () => {
+    if (sendingRef.current || !canSend) return;
 
-  sendMessage({
-    type: pendingAudio
-      ? "audio"
-      : pendingImage && !draft.trim()
-        ? "image"
-        : pendingFile && !draft.trim()
-          ? "file"
-          : "text",
-    text: draft,
-    image: pendingImage,
-    audio: pendingAudio,
-    file: pendingFile,
-    replyTo: replyingTo?._id || null,
-  });
-};
+    sendingRef.current = true;
+    setIsSending(true);
+
+    try {
+      await sendMessage({
+        type: pendingAudio
+          ? "audio"
+          : pendingImage && !draft.trim()
+            ? "image"
+            : pendingFile && !draft.trim()
+              ? "file"
+              : "text",
+        text: draft,
+        image: pendingImage,
+        audio: pendingAudio,
+        file: pendingFile,
+        replyTo: replyingTo?._id || null,
+      });
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+    }
+  };
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -272,9 +289,7 @@ const handleSend = () => {
             <p className="max-w-52 truncate text-sm text-ink">
               {pendingFile.name}
             </p>
-            <p className="text-xs text-ink-3">
-              {pendingFile.type || "File"}
-            </p>
+            <p className="text-xs text-ink-3">{pendingFile.type || "File"}</p>
           </div>
 
           <button
@@ -415,14 +430,17 @@ const handleSend = () => {
           </div>
         ) : (
           <button
-            aria-label="Send message"
+            type="button"
+            aria-label={isSending ? "Sending message" : "Send message"}
             onClick={handleSend}
-            disabled={
-              !draft.trim() && !pendingImage && !pendingAudio && !pendingFile
-            }
+            disabled={isSending || !canSend}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brand text-brand-ink transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-3"
           >
-            <Send size={17} />
+            {isSending ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : (
+              <Send size={17} />
+            )}
           </button>
         )}
       </div>

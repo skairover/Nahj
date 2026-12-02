@@ -96,7 +96,6 @@ export default function Notifications() {
         if (cancelled) return;
 
         setNotifications(data.notifications || []);
-        setUnreadCount(data.unreadCount || 0);
       } catch (error) {
         if (!cancelled) {
           toast.error(

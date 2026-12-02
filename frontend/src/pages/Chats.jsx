@@ -91,12 +91,69 @@ export default function Chats() {
     };
   }, [search, API_URL]);
 
-  const onImagePicked = (file) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setPendingImage(ev.target.result);
-    reader.readAsDataURL(file);
-  };
+const onImagePicked = async (file) => {
+  if (!file) return;
+
+  const readAsDataURL = (imageFile) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = (event) => resolve(event.target.result);
+      reader.onerror = () => reject(new Error("Image reading failed"));
+
+      reader.readAsDataURL(imageFile);
+    });
+
+  try {
+    // Keep small images and animated GIFs unchanged.
+    if (file.size <= 300 * 1024 || file.type === "image/gif") {
+      setPendingImage(await readAsDataURL(file));
+      return;
+    }
+
+    const bitmap = await createImageBitmap(file);
+
+    const MAX_DIMENSION = 1600;
+    const scale = Math.min(
+      1,
+      MAX_DIMENSION / Math.max(bitmap.width, bitmap.height),
+    );
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+
+    const context = canvas.getContext("2d");
+
+    if (!context) throw new Error("Canvas unavailable");
+
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    const compressedBlob = await new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/webp", 0.82);
+    });
+
+    if (!compressedBlob) {
+      throw new Error("Image compression failed");
+    }
+
+    const finalFile =
+      compressedBlob.size < file.size ? compressedBlob : file;
+
+    setPendingImage(await readAsDataURL(finalFile));
+  } catch (error) {
+    console.error("Image compression error:", error);
+
+    // Fall back to the original image if compression isn't supported.
+    try {
+      setPendingImage(await readAsDataURL(file));
+    } catch (readError) {
+      console.error("Image selection failed:", readError);
+    }
+  }
+};
 
   const onDrop = (e) => {
     e.preventDefault();

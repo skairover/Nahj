@@ -225,63 +225,61 @@ export default function useChat() {
           ),
         }));
       });
-socket.on("message-deleted", (data) => {
-  const messageId = String(data._id);
+      socket.on("message-deleted", (data) => {
+        const messageId = String(data._id);
 
-  const conversationId =
-    typeof data.conversation === "string"
-      ? data.conversation
-      : data.conversation?._id;
+        const conversationId =
+          typeof data.conversation === "string"
+            ? data.conversation
+            : data.conversation?._id;
 
-  if (!conversationId || !messageId) return;
+        if (!conversationId || !messageId) return;
 
-  // Remove the deleted message from the chat.
-  setMessagesByConv((prev) => ({
-    ...prev,
-    [conversationId]: (prev[conversationId] || []).filter(
-      (message) => String(message._id) !== messageId,
-    ),
-  }));
+        // Remove the deleted message from the chat.
+        setMessagesByConv((prev) => ({
+          ...prev,
+          [conversationId]: (prev[conversationId] || []).filter(
+            (message) => String(message._id) !== messageId,
+          ),
+        }));
 
-  const senderId = String(data.sender?._id || data.sender || "");
-  const currentId = String(currentUserIdRef.current || "");
+        const senderId = String(data.sender?._id || data.sender || "");
+        const currentId = String(currentUserIdRef.current || "");
 
-  const wasSeen = (data.seenBy || []).some(
-    (user) => String(user?._id || user) === currentId,
-  );
+        const wasSeen = (data.seenBy || []).some(
+          (user) => String(user?._id || user) === currentId,
+        );
 
-  // Only decrement when the deleted message was unread by this user.
-  const wasUnread =
-    senderId !== currentId &&
-    !wasSeen;
+        // Only decrement when the deleted message was unread by this user.
+        const wasUnread = senderId !== currentId && !wasSeen;
 
-  setConversations((prev) =>
-    prev.map((conv) => {
-      if (String(conv._id) !== String(conversationId)) {
-        return conv;
-      }
+        setConversations((prev) =>
+          prev.map((conv) => {
+            if (String(conv._id) !== String(conversationId)) {
+              return conv;
+            }
 
-      const lastMessageId = String(
-        conv.lastMessage?._id || conv.lastMessage || "",
-      );
+            const lastMessageId = String(
+              conv.lastMessage?._id || conv.lastMessage || "",
+            );
 
-      const isDeletedLastMessage =
-        data.wasLastMessage ?? lastMessageId === messageId;
+            const isDeletedLastMessage =
+              data.wasLastMessage ?? lastMessageId === messageId;
 
-      return {
-        ...conv,
+            return {
+              ...conv,
 
-        lastMessage: isDeletedLastMessage
-          ? data.lastMessage || null
-          : conv.lastMessage,
+              lastMessage: isDeletedLastMessage
+                ? data.lastMessage || null
+                : conv.lastMessage,
 
-        unreadCount: wasUnread
-          ? Math.max(0, (Number(conv.unreadCount) || 0) - 1)
-          : Number(conv.unreadCount) || 0,
-      };
-    }),
-  );
-});
+              unreadCount: wasUnread
+                ? Math.max(0, (Number(conv.unreadCount) || 0) - 1)
+                : Number(conv.unreadCount) || 0,
+            };
+          }),
+        );
+      });
       socket.on("messages-seen", (data) => {
         const { conversationId, messageIds, userId } = data;
 
@@ -304,6 +302,15 @@ socket.on("message-deleted", (data) => {
             };
           }),
         }));
+        if (String(userId) === String(currentUserIdRef.current)) {
+          setConversations((prev) =>
+            prev.map((conversation) =>
+              String(conversation._id) === String(conversationId)
+                ? { ...conversation, unreadCount: 0 }
+                : conversation,
+            ),
+          );
+        }
       });
       socket.on("user-presence-updated", (data) => {
         const { userId, isOnline, lastSeen } = data;

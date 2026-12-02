@@ -478,15 +478,12 @@ export async function markMessagesSeen(req, res) {
         userId,
       };
 
-      // Notify the other participants so their message status updates.
-      conversation.participants.forEach((participant) => {
-        if (participant.toString() !== userId) {
-          io.to(`user:${participant.toString()}`).emit(
-            "messages-seen",
-            payload,
-          );
-        }
-      });
+conversation.participants.forEach((participant) => {
+  io.to(`user:${participant.toString()}`).emit(
+    "messages-seen",
+    payload,
+  );
+});
     }
 
     res.json({
