@@ -254,6 +254,7 @@ export async function forgotPassword(req, res) {
 }
 
 export async function resetPassword(req, res) {
+    console.log("[Reset] Request received");
   try {
     const { token, password } = req.body ?? {};
 
@@ -288,6 +289,7 @@ export async function resetPassword(req, res) {
       passwordResetExpires: { $gt: new Date() },
     }).select("+passwordResetToken +passwordResetExpires");
 
+    console.log("[Reset] Token lookup:", Boolean(user));
     if (!user) {
       return res.status(400).json({
         message: "This reset link is invalid or has expired. Please request a new one.",
@@ -301,6 +303,7 @@ export async function resetPassword(req, res) {
     user.passwordResetExpires = undefined;
 
     await user.save();
+    console.log("[Reset] Password successfully updated");
 
     return res.status(200).json({
       message: "Your password has been reset. You can now sign in.",
