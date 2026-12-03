@@ -428,9 +428,7 @@ export default function MessageBubble({
               {/* RIGHT SECTION: Message status */}
               {mine && !editing && msg.uploadStatus !== "uploading" && (
                 <div
-                  className={`absolute flex shrink-0 items-center ${
-                    hasMedia ? "right-0 bottom-0.5" : "right-4 bottom-3"
-                  }`}
+                  className="absolute flex shrink-0 items-center right-4 bottom-3"
                 >
                   {messageStatus === "seen" ? (
                     <CheckCheck size={14} className="text-surface" />
