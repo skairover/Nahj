@@ -6,7 +6,7 @@ import AuthLayout from "../../components/layout/AuthLayout";
 import Button from "../../components/ui/Button";
 import Field, { Input, PasswordInput } from "../../components/ui/Field";
 import FormAlert from "../../components/ui/FormAlert";
-import { REQUEST_TIMEOUT_MS, getServerError, validateEmail } from "../../lib/authValidation";
+import { REQUEST_TIMEOUT_MS, getServerError, validateEmail } from "../../lib/AuthValidation";
 
 const Login = () => {
   const [form, setForm] = useState({ email: "", password: "" });

@@ -15,7 +15,7 @@ import {
   validateEmail,
   validateName,
   validateNewPassword,
-} from "../../lib/authValidation";
+} from "../../lib/AuthValidation";
 
 const REDIRECT_DELAY_MS = 1500;
 
