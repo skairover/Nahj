@@ -12,6 +12,13 @@ export function getSocket() {
       },
     });
   }
+  socket.on("connect", () => {
+  console.log("[Nahj] Socket connected:", socket.id);
+});
+
+socket.on("connect_error", (error) => {
+  console.error("[Nahj] Socket connection failed:", error.message);
+});
 
   return socket;
 }
