@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { getSocket } from "../services/socket";
+import api from "../../../api/api";
 export default function useChat() {
   const API_URL = import.meta.env.VITE_API_URL;
   const [draft, setDraft] = useState("");
@@ -560,104 +561,199 @@ export default function useChat() {
   }, [loadConversations]);
 
   const sendMessage = async ({
-    type = "text",
-    text = "",
-    image = null,
-    audio = null,
-    file = null,
-    replyTo = null,
-  } = {}) => {
-    const conversationId = selectedId;
+  type = "text",
+  text = "",
+  image = null,
+  audio = null,
+  file = null,
+  replyTo = null,
+} = {}) => {
+  const conversationId = selectedId;
 
-    if (!conversationId || (!text.trim() && !image && !audio && !file)) return;
+  const imageFile =
+    image && typeof image === "object" ? image.file : null;
 
-    try {
-      const token = localStorage.getItem("token");
+  const imagePreview = imageFile ? image.preview : image;
 
-      const res = await fetch(`${API_URL}/api/messages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+  if (!conversationId || (!text.trim() && !image && !audio && !file)) {
+    return false;
+  }
+
+  const tempId = imageFile
+    ? `upload-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    : null;
+
+  const updateUpload = (progress) => {
+    if (!tempId) return;
+
+    setMessagesByConv((prev) => ({
+      ...prev,
+      [conversationId]: (prev[conversationId] || []).map((message) =>
+        message._id === tempId
+          ? { ...message, uploadProgress: progress }
+          : message,
+      ),
+    }));
+  };
+
+  if (imageFile) {
+    const now = new Date();
+
+    const optimisticMessage = {
+      _id: tempId,
+      conversation: conversationId,
+      sender: currentUserId,
+      type,
+      text,
+      image: imagePreview,
+      time: now,
+      createdAt: now.toISOString(),
+      seenBy: [],
+      reactions: [],
+      uploadStatus: "uploading",
+      uploadProgress: 0,
+    };
+
+    setMessagesByConv((prev) => ({
+      ...prev,
+      [conversationId]: [
+        ...(prev[conversationId] || []),
+        optimisticMessage,
+      ],
+    }));
+
+    // Clear the composer immediately.
+    setPendingImage(null);
+    setDraft("");
+    setReplyingTo(null);
+  }
+
+  try {
+    const token = localStorage.getItem("token");
+    let finalImage = imagePreview;
+
+    if (imageFile) {
+      const formData = new FormData();
+      formData.append("image", imageFile, imageFile.name);
+
+      const { data: upload } = await api.post(
+        "/api/upload/image",
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          onUploadProgress: (event) => {
+            if (!event.total) return;
+
+            const progress = Math.min(
+              95,
+              Math.max(1, Math.round((event.loaded / event.total) * 95)),
+            );
+
+            updateUpload(progress);
+          },
         },
-        body: JSON.stringify({
-          conversationId,
-          type,
-          text,
-          image,
-          audio: audio
-            ? {
-                url: audio.url,
-                duration: audio.duration,
-              }
-            : null,
-          file: file
-            ? {
-                url: file.url,
-                name: file.name,
-                type: file.type,
-                size: file.size,
-              }
-            : null,
-          replyTo: replyTo || null,
-        }),
+      );
+
+      if (!upload?.url) {
+        throw new Error("Image upload returned no URL");
+      }
+
+      finalImage = upload.url;
+      updateUpload(98);
+    }
+
+    const res = await fetch(`${API_URL}/api/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        conversationId,
+        type,
+        text,
+        image: finalImage,
+        audio: audio
+          ? { url: audio.url, duration: audio.duration }
+          : null,
+        file: file
+          ? {
+              url: file.url,
+              name: file.name,
+              type: file.type,
+              size: file.size,
+            }
+          : null,
+        replyTo: replyTo || null,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Failed to send message");
+    }
+
+    const sentMessage = data.message || data.newMessage || data.data || data;
+
+    if (sentMessage?._id) {
+      setMessagesByConv((prev) => {
+        const current = prev[conversationId] || [];
+
+        return {
+          ...prev,
+          [conversationId]: [
+            ...current.filter(
+              (message) =>
+                message._id !== tempId &&
+                message._id !== sentMessage._id,
+            ),
+            sentMessage,
+          ],
+        };
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.message || "Failed to send message");
-      }
-
-      // Support common API response structures
-      const sentMessage = data.message || data.newMessage || data.data || data;
-
-      if (sentMessage?._id) {
-        const messageConversationId =
-          typeof sentMessage.conversation === "string"
-            ? sentMessage.conversation
-            : sentMessage.conversation?._id || conversationId;
-
-        setMessagesByConv((prev) => {
-          const currentMessages = prev[messageConversationId] || [];
-
-          if (currentMessages.some((m) => m._id === sentMessage._id)) {
-            return prev;
-          }
-
-          return {
-            ...prev,
-            [messageConversationId]: [...currentMessages, sentMessage],
-          };
-        });
-
-        setConversations((prev) =>
-          prev.map((conv) =>
-            conv._id === messageConversationId
-              ? {
-                  ...conv,
-                  lastMessage: sentMessage,
-                  updatedAt: sentMessage.createdAt || new Date(),
-                }
-              : conv,
-          ),
-        );
-      } else {
-        console.warn(
-          "Message was saved, but the API did not return its message object:",
-          data,
-        );
-      }
-
-      setDraft("");
-      setPendingImage(null);
-      setPendingAudio(null);
-      setPendingFile(null);
-      setReplyingTo(null);
-    } catch (err) {
-      console.error("Send message error:", err);
+      setConversations((prev) =>
+        prev.map((conv) =>
+          conv._id === conversationId
+            ? {
+                ...conv,
+                lastMessage: sentMessage,
+                updatedAt: sentMessage.createdAt || new Date(),
+              }
+            : conv,
+        ),
+      );
     }
-  };
+
+    setDraft("");
+    setPendingImage(null);
+    setPendingAudio(null);
+    setPendingFile(null);
+    setReplyingTo(null);
+
+    return true;
+  } catch (error) {
+    console.error("Send message error:", error);
+
+    if (tempId) {
+      setMessagesByConv((prev) => ({
+        ...prev,
+        [conversationId]: (prev[conversationId] || []).filter(
+          (message) => message._id !== tempId,
+        ),
+      }));
+
+      // Restore the image so the user can retry.
+      setPendingImage(image);
+      setDraft(text);
+    }
+
+    return false;
+  }
+};
 
   const editMessage = async (msgId, newText) => {
     try {

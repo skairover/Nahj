@@ -345,18 +345,55 @@ export default function MessageBubble({
             >
               {/* LEFT SECTION: Message content */}
               <div className="min-w-0 flex-auto">
-                {msg.image && (
-                  <div
-                  >
-                    <img
-                      src={msg.image}
-                      alt="Attachment"
-                      width={220}
-                      height={220}
-                      className="block"
-                    />
-                  </div>
-                )}
+{msg.image && (
+  <div className="relative overflow-hidden rounded-md">
+    <img
+      src={msg.image}
+      alt="Attachment"
+      width={220}
+      height={220}
+      className="block max-h-80 max-w-full object-cover"
+    />
+
+    {msg.uploadStatus === "uploading" && (
+      <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+        <div className="relative h-12 w-12">
+          <svg viewBox="0 0 40 40" className="h-full w-full">
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              fill="none"
+              stroke="rgba(255,255,255,0.3)"
+              strokeWidth="3"
+            />
+
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              fill="none"
+              stroke="white"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={100.53}
+              strokeDashoffset={
+                100.53 *
+                (1 - (msg.uploadProgress || 0) / 100)
+              }
+              transform="rotate(-90 20 20)"
+              className="transition-all duration-200"
+            />
+          </svg>
+
+          <span className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-white">
+            {msg.uploadProgress || 0}%
+          </span>
+        </div>
+      </div>
+    )}
+  </div>
+)}
 
                 {msg.audio?.url && (
                   <div className="flex items-center gap-2 px-5 py-1">
@@ -396,7 +433,7 @@ export default function MessageBubble({
               </div>
 
               {/* RIGHT SECTION: Message status */}
-              {mine && !editing && (
+              {mine && !editing && msg.uploadStatus !== "uploading" && (
                 <div className="flex shrink-0 items-center self-end pb-0.5">
                   {messageStatus === "seen" ? (
                     <CheckCheck size={14} className="text-surface" />

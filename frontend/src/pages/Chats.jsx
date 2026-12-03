@@ -94,64 +94,55 @@ export default function Chats() {
 const onImagePicked = async (file) => {
   if (!file) return;
 
-  const readAsDataURL = (imageFile) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-
-      reader.onload = (event) => resolve(event.target.result);
-      reader.onerror = () => reject(new Error("Image reading failed"));
-
-      reader.readAsDataURL(imageFile);
-    });
-
   try {
-    // Keep small images and animated GIFs unchanged.
-    if (file.size <= 300 * 1024 || file.type === "image/gif") {
-      setPendingImage(await readAsDataURL(file));
-      return;
+    let finalFile = file;
+
+    if (file.type !== "image/gif") {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const maxDimension = 1600;
+
+        const scale = Math.min(
+          1,
+          maxDimension / Math.max(bitmap.width, bitmap.height),
+        );
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/webp", 0.82),
+        );
+
+        if (blob && blob.size < file.size) {
+          finalFile = new File(
+            [blob],
+            `${file.name.replace(/\.[^.]+$/, "")}.webp`,
+            { type: "image/webp" },
+          );
+        }
+      } catch (error) {
+        console.warn("Image compression skipped:", error);
+      }
     }
 
-    const bitmap = await createImageBitmap(file);
+    const reader = new FileReader();
 
-    const MAX_DIMENSION = 1600;
-    const scale = Math.min(
-      1,
-      MAX_DIMENSION / Math.max(bitmap.width, bitmap.height),
-    );
+    reader.onload = (event) => {
+      setPendingImage({
+        file: finalFile,
+        preview: event.target.result,
+      });
+    };
 
-    const canvas = document.createElement("canvas");
-
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-
-    const context = canvas.getContext("2d");
-
-    if (!context) throw new Error("Canvas unavailable");
-
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-
-    const compressedBlob = await new Promise((resolve) => {
-      canvas.toBlob(resolve, "image/webp", 0.82);
-    });
-
-    if (!compressedBlob) {
-      throw new Error("Image compression failed");
-    }
-
-    const finalFile =
-      compressedBlob.size < file.size ? compressedBlob : file;
-
-    setPendingImage(await readAsDataURL(finalFile));
+    reader.readAsDataURL(finalFile);
   } catch (error) {
-    console.error("Image compression error:", error);
-
-    // Fall back to the original image if compression isn't supported.
-    try {
-      setPendingImage(await readAsDataURL(file));
-    } catch (readError) {
-      console.error("Image selection failed:", readError);
-    }
+    console.error("Image selection error:", error);
   }
 };
 

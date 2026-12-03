@@ -477,7 +477,6 @@ export async function markMessagesSeen(req, res) {
         messageIds: messageIds.map((id) => id.toString()),
         userId,
       };
-
 conversation.participants.forEach((participant) => {
   io.to(`user:${participant.toString()}`).emit(
     "messages-seen",

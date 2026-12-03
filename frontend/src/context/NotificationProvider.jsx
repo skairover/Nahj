@@ -10,11 +10,6 @@ export default function NotificationProvider({ children }) {
   const location = useLocation();
 
   const refreshUnreadCount = useCallback(async () => {
-    if (!localStorage.getItem("token")) {
-      setUnreadCount(0);
-      return;
-    }
-
     try {
       const { data } = await api.get("/api/notifications/unread-count");
       setUnreadCount(Number(data.unreadCount) || 0);
@@ -24,22 +19,12 @@ export default function NotificationProvider({ children }) {
   }, []);
 
   const refreshUnreadMessages = useCallback(async () => {
-    if (!localStorage.getItem("token")) {
-      setUnreadMessagesCount(0);
-      return;
-    }
-
     try {
       const { data } = await api.get("/api/conversations");
-      const conversations = Array.isArray(data) ? data : [];
 
-      const total = conversations.reduce(
+      const total = (Array.isArray(data) ? data : []).reduce(
         (sum, conversation) =>
-          sum +
-          Math.max(
-            0,
-            Number(conversation.unreadCount ?? conversation.unread ?? 0) || 0,
-          ),
+          sum + (Number(conversation.unreadCount) || 0),
         0,
       );
 
@@ -55,8 +40,8 @@ export default function NotificationProvider({ children }) {
     try {
       await api.patch("/api/notifications/read-all");
     } catch (error) {
-      console.error("Mark notifications as read error:", error);
-      await refreshUnreadCount();
+      console.error(error);
+      refreshUnreadCount();
     }
   }, [refreshUnreadCount]);
 
@@ -65,48 +50,79 @@ export default function NotificationProvider({ children }) {
 
     try {
       const { data } = await api.get("/api/conversations");
-      const conversations = Array.isArray(data) ? data : [];
 
-      const unreadConversations = conversations.filter(
-        (conversation) =>
-          Number(conversation.unreadCount ?? conversation.unread ?? 0) > 0,
+      const unreadConversations = data.filter(
+        (conversation) => Number(conversation.unreadCount) > 0,
       );
 
       await Promise.all(
         unreadConversations.map((conversation) =>
-          api.patch(`/api/messages/conversation/${conversation._id}/seen`),
+          api.patch(
+            `/api/messages/conversation/${conversation._id}/seen`,
+          ),
         ),
       );
+
+      await refreshUnreadMessages();
     } catch (error) {
-      console.error("Mark messages as read error:", error);
-    } finally {
+      console.error("Mark messages read error:", error);
       await refreshUnreadMessages();
     }
   }, [refreshUnreadMessages]);
 
   useEffect(() => {
+    if (!localStorage.getItem("token")) {
+      setUnreadCount(0);
+      setUnreadMessagesCount(0);
+      return;
+    }
+
     refreshUnreadCount();
     refreshUnreadMessages();
   }, [location.pathname, refreshUnreadCount, refreshUnreadMessages]);
 
   useEffect(() => {
     const socket = getSocket();
+    let refreshTimer;
 
-    const handleNotification = () => refreshUnreadCount();
-    const handleMessages = () => refreshUnreadMessages();
+    const scheduleRefresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refreshUnreadMessages, 100);
+    };
 
-    socket.on("new-notification", handleNotification);
-    socket.on("conversation-updated", handleMessages);
-    socket.on("messages-seen", handleMessages);
-    socket.on("message-deleted", handleMessages);
+    const handleIncomingMessage = (message) => {
+      const conversationId =
+        typeof message.conversation === "string"
+          ? message.conversation
+          : message.conversation?._id;
+
+      const activeConversationId =
+        location.pathname.match(/^\/chat\/([^/]+)/)?.[1];
+
+      if (conversationId && conversationId === activeConversationId) {
+        return;
+      }
+
+      scheduleRefresh();
+    };
+
+    socket.on("connect", scheduleRefresh);
+    socket.on("receive-message", handleIncomingMessage);
+    socket.on("conversation-updated", handleIncomingMessage);
+    socket.on("messages-seen", scheduleRefresh);
+    socket.on("message-deleted", scheduleRefresh);
+
+    if (socket.connected) scheduleRefresh();
 
     return () => {
-      socket.off("new-notification", handleNotification);
-      socket.off("conversation-updated", handleMessages);
-      socket.off("messages-seen", handleMessages);
-      socket.off("message-deleted", handleMessages);
+      clearTimeout(refreshTimer);
+      socket.off("connect", scheduleRefresh);
+      socket.off("receive-message", handleIncomingMessage);
+      socket.off("conversation-updated", handleIncomingMessage);
+      socket.off("messages-seen", scheduleRefresh);
+      socket.off("message-deleted", scheduleRefresh);
     };
-  }, [refreshUnreadCount, refreshUnreadMessages]);
+  }, [location.pathname, refreshUnreadMessages]);
 
   return (
     <NotificationContext.Provider

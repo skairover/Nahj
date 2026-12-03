@@ -251,13 +251,13 @@ export default function MessageComposer({
       {pendingImage && (
         <div className="relative mb-2 inline-block">
           <div className="overflow-hidden rounded-md border border-line">
-            <img
-              src={pendingImage}
-              alt="Selected upload preview"
-              width={64}
-              height={64}
-              className="block object-cover"
-            />
+<img
+  src={pendingImage?.preview || pendingImage}
+  alt="Selected upload preview"
+  width={64}
+  height={64}
+  className="block object-cover"
+/>
           </div>
           <button
             onClick={() => setPendingImage(null)}
