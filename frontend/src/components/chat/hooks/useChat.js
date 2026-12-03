@@ -158,7 +158,7 @@ export default function useChat() {
         }
       });
       socket.on("conversation-updated", (message) => {
-        console.log("[Nahj] Conversation updated:", message);
+        
         const conversationId =
           typeof message.conversation === "string"
             ? message.conversation
