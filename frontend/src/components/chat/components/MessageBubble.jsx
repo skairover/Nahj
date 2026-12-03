@@ -344,7 +344,7 @@ export default function MessageBubble({
               {/* LEFT SECTION: Message content */}
               <div
                 className={`min-w-0 flex-auto ${
-                  mine ? (hasMedia ? "pr-5.5" : "pr-6") : ""
+                 mine && !hasMedia ? "pr-6" : ""
                 }`}
               >
                 {msg.image && (
