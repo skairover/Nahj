@@ -117,6 +117,14 @@ const Login = () => {
             onBlur={handleBlur("password")}
           />
         </Field>
+                <div className="flex justify-end -mt-3">
+          <Link
+            to="/forgot-password"
+            className="text-sm font-medium text-brand-strong underline-offset-4 hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
 
         <div>
           <FormAlert message={serverError} />

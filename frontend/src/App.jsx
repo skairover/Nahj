@@ -17,10 +17,14 @@ const Profile = lazy(() => import("./pages/Profile"));
 const Chats = lazy(() => import("./pages/Chats"));
 const ResourcesPage = lazy(() => import("./pages/ResourcesPage"));
 const QuestionsPage = lazy(() => import("./pages/QuestionsPage"));
-const QuestionDiscussionPage = lazy(() => import("./pages/QuestionDiscussionPage"));
+const QuestionDiscussionPage = lazy(
+  () => import("./pages/QuestionDiscussionPage"),
+);
 const Notifications = lazy(() => import("./pages/Notifications"));
 const RoomsPage = lazy(() => import("./pages/RoomsPage"));
 const RoomWorkspace = lazy(() => import("./pages/RoomWorkspace"));
+const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
 
 function PageFallback() {
   return (
@@ -62,32 +66,54 @@ const App = () => {
                 borderRadius: "8px",
                 fontSize: "14px",
               },
-              success: { iconTheme: { primary: "#5cc98b", secondary: "#06100b" } },
-              error: { iconTheme: { primary: "#e5675e", secondary: "#06100b" } },
+              success: {
+                iconTheme: { primary: "#5cc98b", secondary: "#06100b" },
+              },
+              error: {
+                iconTheme: { primary: "#e5675e", secondary: "#06100b" },
+              },
             }}
           />
           <Suspense fallback={<PageFallback />}>
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+
 
               <Route element={<AppShell />}>
                 <Route path="/" element={<HomePage />} />
-                <Route path="/resources" element={<ResourcesPage key="all-resources" />} />
+                <Route
+                  path="/resources"
+                  element={<ResourcesPage key="all-resources" />}
+                />
                 <Route
                   path="/summaries"
-                  element={<ResourcesPage key="summary-resources" defaultType="summary" />}
+                  element={
+                    <ResourcesPage
+                      key="summary-resources"
+                      defaultType="summary"
+                    />
+                  }
                 />
                 <Route
                   path="/exams"
-                  element={<ResourcesPage key="exam-resources" defaultType="exam" />}
+                  element={
+                    <ResourcesPage key="exam-resources" defaultType="exam" />
+                  }
                 />
                 <Route
                   path="/bookmarks"
-                  element={<ResourcesPage key="bookmarked-resources" bookmarksOnly />}
+                  element={
+                    <ResourcesPage key="bookmarked-resources" bookmarksOnly />
+                  }
                 />
                 <Route path="/questions" element={<QuestionsPage />} />
-                <Route path="/questions/:id" element={<QuestionDiscussionPage />} />
+                <Route
+                  path="/questions/:id"
+                  element={<QuestionDiscussionPage />}
+                />
                 <Route path="/rooms" element={<RoomsPage />} />
                 <Route path="/rooms/:id" element={<RoomWorkspace />} />
                 <Route path="/chats" element={<Chats />} />
