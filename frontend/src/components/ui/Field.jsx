@@ -1,5 +1,7 @@
-import { cloneElement, isValidElement, useId } from "react";
+import { cloneElement, isValidElement, useId, useState } from "react";
+import { CircleAlert, CircleCheck, Eye, EyeOff } from "lucide-react";
 import { cx } from "./cx";
+import Reveal from "./Reveal";
 
 /** Shared look for text inputs, selects and textareas. Border meets 3:1 contrast. */
 export const fieldClass =
@@ -28,40 +30,90 @@ export function Textarea({ className, rows = 4, ...props }) {
 }
 
 /**
- * Label + control + hint + error, wired together for screen readers.
- * Pass a single form control as the child.
+ * Password input with a show/hide button inside on the right. It accepts the
+ * same props as Input. `toggleName` is what the button names for screen readers,
+ * so two password fields on one form can be told apart ("Show confirm password").
+ * Do not set maxLength on it: the browser would cut a long password silently.
  */
-export default function Field({ label, hint, error, optional, className, children }) {
+export function PasswordInput({ className, toggleName = "password", ...props }) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+
+  return (
+    <div className="relative">
+      <Input
+        {...props}
+        type={visible ? "text" : "password"}
+        className={cx("pr-12 [&::-ms-reveal]:hidden", className)}
+      />
+      <button
+        type="button"
+        disabled={props.disabled}
+        onClick={() => setVisible((v) => !v)}
+        // Keeps focus and the caret in the input when the button is clicked with a pointer.
+        onMouseDown={(e) => e.preventDefault()}
+        aria-label={`${visible ? "Hide" : "Show"} ${toggleName}`}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <Icon size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+// An icon goes with every error and success message so status never depends on color alone.
+const tones = {
+  error: { Icon: CircleAlert, className: "text-danger", role: "alert" },
+  success: { Icon: CircleCheck, className: "text-brand-strong", role: "status" },
+  hint: { Icon: null, className: "text-ink-3", role: undefined },
+};
+
+/**
+ * Label + control + message, wired together for screen readers.
+ * Pass a single form control as the child.
+ *
+ * The message slot shows one thing at a time: `error`, else `success`, else `hint`.
+ */
+export default function Field({ label, hint, error, success, optional, className, children }) {
   const id = useId();
-  const hintId = hint ? `${id}-hint` : undefined;
-  const errorId = error ? `${id}-error` : undefined;
-  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const messageId = `${id}-message`;
+
+  const tone = error ? "error" : success ? "success" : hint ? "hint" : undefined;
+  const text = error || success || hint || "";
 
   const control = isValidElement(children)
     ? cloneElement(children, {
         id,
-        "aria-describedby": describedBy,
+        "aria-describedby": text ? messageId : undefined,
         "aria-invalid": error ? true : undefined,
       })
     : children;
 
   return (
-    <div className={cx("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        {label}
-        {optional && <span className="ml-1.5 font-normal text-ink-3">Optional</span>}
-      </label>
-      {control}
-      {hint && !error && (
-        <p id={hintId} className="text-xs text-ink-3">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} role="alert" className="text-xs text-danger">
-          {error}
-        </p>
-      )}
+    <div className={className}>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={id} className="text-sm font-medium text-ink">
+          {label}
+          {optional && <span className="ml-1.5 font-normal text-ink-3">Optional</span>}
+        </label>
+        {control}
+      </div>
+
+      <Reveal text={text} tone={tone}>
+        {({ text: shown, tone: shownTone, open }) => {
+          const { Icon, className: toneClass, role } = tones[shownTone];
+          return (
+            <p
+              id={messageId}
+              role={open ? role : undefined}
+              className={cx("flex items-start gap-1.5 pt-1.5 text-xs leading-4", toneClass)}
+            >
+              {Icon && <Icon size={14} className="mt-px shrink-0" aria-hidden="true" />}
+              <span>{shown}</span>
+            </p>
+          );
+        }}
+      </Reveal>
     </div>
   );
 }
