@@ -127,6 +127,15 @@ const UserSchema = new mongoose.Schema({
     default: () =>
       avatarColors[Math.floor(Math.random() * avatarColors.length)],
   },
+  passwordResetToken: {
+  type: String,
+  select: false,
+  index: true,
+},
+passwordResetExpires: {
+  type: Date,
+  select: false,
+},
 });
 
 export default mongoose.models.User ||

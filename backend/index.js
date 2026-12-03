@@ -36,7 +36,9 @@ app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({
   extended: true,
   limit: "25mb",
-}));app.use("/api/auth", authRoutes);
+}));
+app.set("trust proxy", 1);
+app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/conversations", conversationRoutes);
 app.use("/api/messages", messageRoutes);

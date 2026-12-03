@@ -2,6 +2,8 @@ import User from "../models/User.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import { createHash, randomBytes } from "node:crypto";
+import { sendPasswordResetEmail } from "../services/emailService.js";
 
 // Rules mirrored on the frontend (src/lib/authValidation.js). Keep the two in sync.
 const NAME_MIN = 3;
@@ -114,7 +116,6 @@ export async function register(req, res) {
 }
 
 
-
 export async function login(req, res) {
   try {
 
@@ -179,6 +180,136 @@ export async function login(req, res) {
     console.error("login failed:", error);
     res.status(500).json({
       message: "Something went wrong"
+    });
+  }
+}
+
+const RESET_TOKEN_EXPIRY = 30 * 60 * 1000;
+
+const RESET_RESPONSE =
+  "If an account with that email exists, a password reset link has been sent.";
+
+export async function forgotPassword(req, res) {
+  try {
+    const email =
+      typeof req.body?.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+
+    // Always return the same response to avoid revealing registered emails.
+    if (!email || email.length > EMAIL_MAX || !EMAIL_RE.test(email)) {
+      return res.status(200).json({ message: RESET_RESPONSE });
+    }
+
+    const user = await User.findOne({ email });
+
+    if (user) {
+      const resetToken = randomBytes(32).toString("hex");
+
+      const hashedToken = createHash("sha256")
+        .update(resetToken)
+        .digest("hex");
+
+      user.passwordResetToken = hashedToken;
+      user.passwordResetExpires = new Date(
+        Date.now() + RESET_TOKEN_EXPIRY
+      );
+
+      await user.save();
+
+      try {
+        if (!process.env.CLIENT_URL) {
+          throw new Error("CLIENT_URL is not configured");
+        }
+
+        const resetUrl = new URL(
+          "/reset-password",
+          process.env.CLIENT_URL
+        );
+
+        resetUrl.searchParams.set("token", resetToken);
+
+        await sendPasswordResetEmail(user.email, resetUrl.toString());
+      } catch (emailError) {
+        // Invalidate the token if the email could not be delivered.
+        user.passwordResetToken = undefined;
+        user.passwordResetExpires = undefined;
+
+        await user.save().catch((saveError) => {
+          console.error("Could not clear reset token:", saveError);
+        });
+
+        console.error("Password reset email failed:", emailError);
+      }
+    }
+
+    return res.status(200).json({ message: RESET_RESPONSE });
+  } catch (error) {
+    console.error("forgotPassword failed:", error);
+
+    return res.status(500).json({
+      message: "Unable to process your request. Please try again later.",
+    });
+  }
+}
+
+export async function resetPassword(req, res) {
+  try {
+    const { token, password } = req.body ?? {};
+
+    if (
+      typeof token !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(token) ||
+      typeof password !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Invalid or expired reset link.",
+      });
+    }
+
+    if (password.length < PASSWORD_MIN) {
+      return res.status(400).json({
+        message: `Password must be at least ${PASSWORD_MIN} characters`,
+      });
+    }
+
+    if (Buffer.byteLength(password, "utf8") > PASSWORD_MAX_BYTES) {
+      return res.status(400).json({
+        message: "Password is too long",
+      });
+    }
+
+    const hashedToken = createHash("sha256")
+      .update(token)
+      .digest("hex");
+
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: new Date() },
+    }).select("+passwordResetToken +passwordResetExpires");
+
+    if (!user) {
+      return res.status(400).json({
+        message: "This reset link is invalid or has expired. Please request a new one.",
+      });
+    }
+
+    user.password = await bcrypt.hash(password, 10);
+
+    // A reset token can only be used once.
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+
+    await user.save();
+
+    return res.status(200).json({
+      message: "Your password has been reset. You can now sign in.",
+    });
+  } catch (error) {
+    console.error("resetPassword failed:", error);
+
+    return res.status(500).json({
+      message: "Something went wrong. Please try again.",
     });
   }
 }
