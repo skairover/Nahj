@@ -251,19 +251,10 @@ export async function previewResource(req, res) {
       });
     }
 
-    const safeFilename = encodeURIComponent(
-      file.originalName || "nahj-resource",
-    ).replace(
-      /[!'()*]/g,
-      (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
-    );
 
     res.status(upstream.status);
     res.setHeader("Content-Type", mimeType);
-    res.setHeader(
-      "Content-Disposition",
-      `inline; filename*=UTF-8''${safeFilename}`,
-    );
+res.setHeader("Content-Disposition", "inline");
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(

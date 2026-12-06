@@ -1,3 +1,4 @@
+
 import { v2 as cloudinary } from "cloudinary";
 
 function getClient() {
@@ -7,7 +8,7 @@ function getClient() {
 
   if (!cloudName || !apiKey || !apiSecret) {
     throw new Error(
-      "Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.",
+      "Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET."
     );
   }
 
@@ -23,19 +24,28 @@ function getClient() {
 
 export function uploadBuffer(buffer, options = {}) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
-    return Promise.reject(new Error("A non-empty file buffer is required."));
+    return Promise.reject(
+      new Error("A non-empty file buffer is required.")
+    );
   }
 
   const client = getClient();
 
   return new Promise((resolve, reject) => {
-    const stream = client.uploader.upload_stream(options, (error, result) => {
-      if (error) return reject(error);
-      if (!result?.public_id || !result?.secure_url) {
-        return reject(new Error("Cloudinary returned an incomplete upload result."));
+    const stream = client.uploader.upload_stream(
+      options,
+      (error, result) => {
+        if (error) return reject(error);
+
+        if (!result?.public_id || !result?.secure_url) {
+          return reject(
+            new Error("Cloudinary returned an incomplete upload result.")
+          );
+        }
+
+        resolve(result);
       }
-      resolve(result);
-    });
+    );
 
     stream.end(buffer);
   });
@@ -46,7 +56,9 @@ export async function uploadImageDataUri(dataUri, options = {}) {
     typeof dataUri !== "string" ||
     !/^data:image\/(?:jpeg|png|webp);base64,/i.test(dataUri)
   ) {
-    throw new Error("Profile images must be JPG, PNG or WebP data URLs.");
+    throw new Error(
+      "Profile images must be JPG, PNG or WebP data URLs."
+    );
   }
 
   const result = await getClient().uploader.upload(dataUri, {
@@ -63,7 +75,10 @@ export async function uploadImageDataUri(dataUri, options = {}) {
 
 export async function deleteCloudinaryAsset(
   publicId,
-  { resourceType = "image", deliveryType = "upload" } = {},
+  {
+    resourceType = "image",
+    deliveryType = "upload",
+  } = {}
 ) {
   if (!publicId) return null;
 
@@ -74,17 +89,18 @@ export async function deleteCloudinaryAsset(
   });
 }
 
-
 export function getAuthenticatedDownloadUrl({
   publicId,
   format,
   resourceType = "raw",
   deliveryType = "authenticated",
   expiresInSeconds = 300,
-  attachment,
+  attachment = true,
 }) {
   if (!publicId || !format) {
-    throw new Error("Cloudinary public ID and file format are required.");
+    throw new Error(
+      "Cloudinary public ID and file format are required."
+    );
   }
 
   return getClient().utils.private_download_url(publicId, format, {
@@ -94,7 +110,6 @@ export function getAuthenticatedDownloadUrl({
     attachment,
   });
 }
-
 
 export function getCloudinaryClient() {
   return getClient();

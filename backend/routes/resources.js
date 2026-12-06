@@ -31,11 +31,13 @@ router.get("/bookmarks", auth, getBookmarkedResources);
 router.post("/:id/bookmark", auth, addBookmark);
 router.delete("/:id/bookmark", auth, removeBookmark);
 
+router.get("/:id/preview", auth, previewResource);
+router.get("/:id/thumbnail", auth, getResourceThumbnail);
+
 // Individual resource and download
 router.get("/:id/download", auth, downloadResource);
 router.get("/:id", auth, getResourceById);
-router.get("/:id/preview", auth, previewResource);
-router.get("/:id/thumbnail", auth, getResourceThumbnail);
+
 
 // Likes
 router.post("/:id/like", auth, likeResource);
