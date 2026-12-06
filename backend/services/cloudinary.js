@@ -74,13 +74,14 @@ export async function deleteCloudinaryAsset(
   });
 }
 
+
 export function getAuthenticatedDownloadUrl({
   publicId,
   format,
   resourceType = "raw",
   deliveryType = "authenticated",
   expiresInSeconds = 300,
-  attachment,
+  attachment = true,
 }) {
   if (!publicId || !format) {
     throw new Error("Cloudinary public ID and file format are required.");
@@ -90,9 +91,10 @@ export function getAuthenticatedDownloadUrl({
     resource_type: resourceType,
     type: deliveryType,
     expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds,
-    attachment: true,
+    attachment,
   });
 }
+
 
 export function getCloudinaryClient() {
   return getClient();
