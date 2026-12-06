@@ -39,9 +39,11 @@ async function createResourceThumbnail(file) {
 
   try {
     if (file.type === "application/pdf") {
-      const pdf = await pdfjs.getDocument({
-        data: await file.arrayBuffer(),
-      }).promise;
+const loadingTask = pdfjs.getDocument({
+  data: await file.arrayBuffer(),
+});
+
+const pdf = await loadingTask.promise;
 
       try {
         const page = await pdf.getPage(1);
@@ -58,7 +60,8 @@ async function createResourceThumbnail(file) {
           viewport,
         }).promise;
       } finally {
-        await pdf.destroy();
+        
+  await loadingTask.destroy();
       }
     } else if (file.type.startsWith("image/")) {
       const image = await createImageBitmap(file);
