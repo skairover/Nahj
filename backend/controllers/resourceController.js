@@ -190,6 +190,132 @@ export async function getResourceById(req, res) {
   }
 }
 
+
+const previewableMimeTypes = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+
+export async function previewResource(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid resource ID",
+      });
+    }
+
+    const resource = await Resource.findById(id).select("file");
+
+    if (!resource) {
+      return res.status(404).json({
+        message: "Resource not found",
+      });
+    }
+
+    const file = resource.file;
+    const mimeType = String(file?.mimeType || "").toLowerCase();
+
+    if (!previewableMimeTypes.has(mimeType)) {
+      return res.status(415).json({
+        message: "Preview is not supported for this file type.",
+      });
+    }
+
+    if (!file.cloudinaryPublicId || !file.cloudinaryFormat) {
+      return res.status(404).json({
+        message: "Preview is unavailable for this resource.",
+      });
+    }
+
+    const previewUrl = getAuthenticatedDownloadUrl({
+      publicId: file.cloudinaryPublicId,
+      format: file.cloudinaryFormat,
+      resourceType: file.cloudinaryResourceType || "raw",
+      deliveryType: file.cloudinaryDeliveryType || "authenticated",
+      expiresInSeconds: 300,
+      attachment: false,
+    });
+
+    // Forward PDF.js byte-range requests to Cloudinary.
+    const upstream = await fetch(previewUrl, {
+      headers: req.headers.range
+        ? { Range: req.headers.range }
+        : {},
+    });
+
+    if (!upstream.ok || !upstream.body) {
+      console.error("Cloudinary preview failed:", upstream.status);
+
+      return res.status(502).json({
+        message: "The file provider could not deliver this preview.",
+      });
+    }
+
+    const safeFilename = encodeURIComponent(
+      file.originalName || "nahj-resource"
+    ).replace(/[!'()*]/g, (char) =>
+      `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+
+    res.status(upstream.status);
+    res.setHeader("Content-Type", mimeType);
+    res.setHeader(
+      "Content-Disposition",
+      `inline; filename*=UTF-8''${safeFilename}`
+    );
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader(
+      "Access-Control-Expose-Headers",
+      "Accept-Ranges, Content-Length, Content-Range"
+    );
+
+    for (const header of [
+      "content-length",
+      "content-range",
+      "accept-ranges",
+    ]) {
+      const value = upstream.headers.get(header);
+
+      if (value) {
+        res.setHeader(
+          header.replace(/(^|-)(\w)/g, (_, separator, char) =>
+            separator + char.toUpperCase()
+          ),
+          value
+        );
+      }
+    }
+
+    const stream = Readable.fromWeb(upstream.body);
+
+    stream.on("error", (error) => {
+      console.error("Preview stream error:", error);
+
+      if (res.headersSent) {
+        res.destroy(error);
+      } else {
+        res.status(502).end();
+      }
+    });
+
+    return stream.pipe(res);
+  } catch (error) {
+    console.error("Resource preview error:", error);
+
+    return res.status(500).json({
+      message: "Unable to preview this resource.",
+    });
+  }
+}
+
+
+
 // POST /api/resources
 export async function createResource(req, res) {
   let uploadedAsset = null;

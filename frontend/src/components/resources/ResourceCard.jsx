@@ -15,6 +15,7 @@ import {
 import Avatar from "../chat/components/Avatar";
 import Button from "../ui/Button";
 import Tag from "../ui/Tag";
+import ResourcePreview from "./ResourcePreview";
 
 const typeLabels = {
   summary: "Summary",
@@ -186,6 +187,7 @@ export default function ResourceCard({
               {resource.description}
             </p>
           )}
+          <ResourcePreview resource={resource} />
 
           {resource.tags?.length > 0 && (
             <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-ink-3">

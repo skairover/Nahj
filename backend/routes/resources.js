@@ -9,6 +9,7 @@ import {
   getResources,
   likeResource,
   unlikeResource,
+    previewResource,
 } from "../controllers/resourceController.js";
 
 import {
@@ -31,6 +32,7 @@ router.delete("/:id/bookmark", auth, removeBookmark);
 // Individual resource and download
 router.get("/:id/download", auth, downloadResource);
 router.get("/:id", auth, getResourceById);
+router.get("/:id/preview", auth, previewResource);
 
 // Likes
 router.post("/:id/like", auth, likeResource);

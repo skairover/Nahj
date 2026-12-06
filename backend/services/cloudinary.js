@@ -80,6 +80,7 @@ export function getAuthenticatedDownloadUrl({
   resourceType = "raw",
   deliveryType = "authenticated",
   expiresInSeconds = 300,
+  attachment,
 }) {
   if (!publicId || !format) {
     throw new Error("Cloudinary public ID and file format are required.");
