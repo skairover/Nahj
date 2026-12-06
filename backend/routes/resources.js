@@ -10,12 +10,14 @@ import {
   likeResource,
   unlikeResource,
     previewResource,
+    getResourceThumbnail
 } from "../controllers/resourceController.js";
 
 import {
   getBookmarkedResources,
   addBookmark,
   removeBookmark,
+  
 } from "../controllers/bookmarkController.js";
 
 const router = express.Router();
@@ -33,6 +35,7 @@ router.delete("/:id/bookmark", auth, removeBookmark);
 router.get("/:id/download", auth, downloadResource);
 router.get("/:id", auth, getResourceById);
 router.get("/:id/preview", auth, previewResource);
+router.get("/:id/thumbnail", auth, getResourceThumbnail);
 
 // Likes
 router.post("/:id/like", auth, likeResource);

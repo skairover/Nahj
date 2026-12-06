@@ -5,6 +5,12 @@ import api from "../../api/api";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import { fieldClass } from "../ui/Field";
+import { pdfjs } from "react-pdf";
+
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/build/pdf.worker.min.mjs",
+  import.meta.url,
+).toString();
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const ACCEPTED_FILES =
@@ -24,6 +30,76 @@ const emptyForm = {
   examYear: "",
   tags: "",
 };
+
+async function createResourceThumbnail(file) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+
+  if (!context) return null;
+
+  try {
+    if (file.type === "application/pdf") {
+      const pdf = await pdfjs.getDocument({
+        data: await file.arrayBuffer(),
+      }).promise;
+
+      try {
+        const page = await pdf.getPage(1);
+        const originalViewport = page.getViewport({ scale: 1 });
+
+        const scale = Math.min(1, 640 / originalViewport.width);
+        const viewport = page.getViewport({ scale });
+
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+
+        await page.render({
+          canvasContext: context,
+          viewport,
+        }).promise;
+      } finally {
+        await pdf.destroy();
+      }
+    } else if (file.type.startsWith("image/")) {
+      const image = await createImageBitmap(file);
+
+      const scale = Math.min(
+        1,
+        640 / image.width,
+        900 / image.height,
+      );
+
+      canvas.width = Math.ceil(image.width * scale);
+      canvas.height = Math.ceil(image.height * scale);
+
+      context.drawImage(
+        image,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+
+      image.close();
+    } else {
+      return null;
+    }
+
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((result) => {
+        if (result) resolve(result);
+        else reject(new Error("Could not generate thumbnail."));
+      }, "image/png");
+    });
+
+    return new File([blob], "resource-preview.png", {
+      type: "image/png",
+    });
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
 
 function formatFileSize(bytes) {
   if (!bytes) return "0 KB";
@@ -109,10 +185,22 @@ export default function ResourceUploadModal({
     });
     payload.append("file", file);
 
-    setIsUploading(true);
+setIsUploading(true);
 
-    try {
-      const { data } = await api.post("/api/resources", payload);
+try {
+  let thumbnail = null;
+
+  try {
+    thumbnail = await createResourceThumbnail(file);
+  } catch (thumbnailError) {
+    console.warn("Thumbnail generation failed:", thumbnailError);
+  }
+
+  if (thumbnail) {
+    payload.append("thumbnail", thumbnail);
+  }
+
+  const { data } = await api.post("/api/resources", payload);
       toast.success("Resource uploaded successfully");
       onUploaded?.(data.resource);
       onClose();

@@ -40,6 +40,37 @@ const resourceFileSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const resourceThumbnailSchema = new mongoose.Schema(
+  {
+    cloudinaryPublicId: {
+      type: String,
+      required: true,
+    },
+    cloudinaryResourceType: {
+      type: String,
+      default: "image",
+    },
+    cloudinaryDeliveryType: {
+      type: String,
+      default: "authenticated",
+    },
+    cloudinaryFormat: {
+      type: String,
+      default: "png",
+    },
+    mimeType: {
+      type: String,
+      default: "image/png",
+    },
+    size: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+  },
+  { _id: false },
+);
+
 const resourceSchema = new mongoose.Schema(
   {
     title: {
@@ -117,6 +148,10 @@ const resourceSchema = new mongoose.Schema(
       type: resourceFileSchema,
       required: true,
     },
+    thumbnail: {
+  type: resourceThumbnailSchema,
+  default: null,
+},
     author: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

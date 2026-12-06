@@ -1,3 +1,4 @@
+
 import multer from "multer";
 import path from "node:path";
 
@@ -21,14 +22,12 @@ const allowedFiles = {
   ".webp": ["image/webp"],
 };
 
-const storage = multer.memoryStorage();
-
 const uploader = multer({
-  storage,
+  storage: multer.memoryStorage(),
   defParamCharset: "utf8",
   limits: {
     fileSize: 20 * 1024 * 1024,
-    files: 1,
+    files: 2,
   },
   fileFilter(req, file, cb) {
     const extension = path.extname(file.originalname).toLowerCase();
@@ -46,23 +45,30 @@ const uploader = multer({
   },
 });
 
-// Converts Multer errors into consistent JSON responses.
 export default function uploadResource(req, res, next) {
-  uploader.single("file")(req, res, (error) => {
-    if (!error) return next();
+  uploader.fields([
+    { name: "file", maxCount: 1 },
+    { name: "thumbnail", maxCount: 1 },
+  ])(req, res, (error) => {
+    if (error) {
+      if (error instanceof multer.MulterError) {
+        const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+        const message =
+          error.code === "LIMIT_FILE_SIZE"
+            ? "The maximum file size is 20 MB"
+            : error.message;
 
-    if (error instanceof multer.MulterError) {
-      const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-      const message =
-        error.code === "LIMIT_FILE_SIZE"
-          ? "The maximum file size is 20 MB"
-          : error.message;
+        return res.status(status).json({ message });
+      }
 
-      return res.status(status).json({ message });
+      return res.status(400).json({
+        message: error.message || "File upload failed",
+      });
     }
 
-    return res.status(400).json({
-      message: error.message || "File upload failed",
-    });
+    req.file = req.files?.file?.[0] || null;
+    req.thumbnailFile = req.files?.thumbnail?.[0] || null;
+
+    next();
   });
 }

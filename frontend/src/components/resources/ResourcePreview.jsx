@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react";
 import api from "../../api/api";
@@ -23,8 +24,18 @@ export default function ResourcePreview({ resource }) {
   const [isOpen, setIsOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
-  const [pdfUrl, setPdfUrl] = useState("");
-  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const token = localStorage.getItem("token");
+
+  const previewUrl = `${(api.defaults.baseURL || "").replace(/\/$/, "")}${previewPath}`;
+
+  const pdfFile = useMemo(
+    () => ({
+      url: previewUrl,
+      httpHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+    [previewUrl, token],
+  );
 
   // Load the preview only when the card approaches the viewport.
   useEffect(() => {
@@ -50,46 +61,37 @@ export default function ResourcePreview({ resource }) {
     return () => observer.disconnect();
   }, []);
 
+  // Images need an authenticated request because their preview endpoint
+  // is protected by the user's JWT.
   useEffect(() => {
-    if (!shouldLoad || (!isPdf && !isImage)) return;
+    if (!shouldLoad || !isImage) return;
 
     let cancelled = false;
     let objectUrl;
 
-    setPreviewLoading(true);
+    setImageLoading(true);
 
     api
-      .get(previewPath, {
-        responseType: "blob",
-      })
+      .get(previewPath, { responseType: "blob" })
       .then(({ data }) => {
         if (cancelled) return;
 
         objectUrl = URL.createObjectURL(data);
-
-        if (isPdf) {
-          setPdfUrl(objectUrl);
-        } else {
-          setImageUrl(objectUrl);
-        }
+        setImageUrl(objectUrl);
       })
       .catch((err) => {
-        console.error("Resource preview failed:", err);
-
+        console.error("Image preview failed:", err);
         if (!cancelled) setError(true);
       })
       .finally(() => {
-        if (!cancelled) setPreviewLoading(false);
+        if (!cancelled) setImageLoading(false);
       });
 
     return () => {
       cancelled = true;
-
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [shouldLoad, isPdf, isImage, previewPath]);
+  }, [shouldLoad, isImage, previewPath]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -116,6 +118,12 @@ export default function ResourcePreview({ resource }) {
     setIsOpen(true);
   };
 
+  const previewLoading = isPdf && !error && !shouldLoad;
+  const viewerWidth = Math.max(
+    280,
+    Math.min(1000, window.innerWidth - 48),
+  );
+
   return (
     <>
       <div ref={containerRef} className="mt-4">
@@ -139,9 +147,11 @@ export default function ResourcePreview({ resource }) {
           ) : isPdf ? (
             shouldLoad ? (
               <Document
-                file={pdfUrl}
+                file={pdfFile}
                 loading={
-                  <p className="py-10 text-sm text-ink-3">Loading preview...</p>
+                  <p className="py-10 text-sm text-ink-3">
+                    Loading preview...
+                  </p>
                 }
                 error={
                   <p className="py-10 text-sm text-ink-3">
@@ -163,10 +173,14 @@ export default function ResourcePreview({ resource }) {
                 />
               </Document>
             ) : (
-              <p className="py-10 text-sm text-ink-3">PDF preview</p>
+              <p className="py-10 text-sm text-ink-3">
+                PDF preview
+              </p>
             )
           ) : imageLoading ? (
-            <p className="py-10 text-sm text-ink-3">Loading image...</p>
+            <p className="py-10 text-sm text-ink-3">
+              Loading image...
+            </p>
           ) : imageUrl ? (
             <img
               src={imageUrl}
@@ -175,7 +189,9 @@ export default function ResourcePreview({ resource }) {
               className="max-h-64 w-full object-contain"
             />
           ) : (
-            <p className="py-10 text-sm text-ink-3">Image preview</p>
+            <p className="py-10 text-sm text-ink-3">
+              Image preview
+            </p>
           )}
 
           {!error && (
@@ -227,31 +243,23 @@ export default function ResourcePreview({ resource }) {
 
             <div className="min-h-0 flex-1 overflow-auto bg-black/5 p-3 sm:p-5">
               {isPdf ? (
-                pdfUrl ? (
-                  <Document
-                    file={pdfUrl}
-                    loading={
-                      <p className="py-10 text-sm text-ink-3">
-                        Loading preview...
-                      </p>
-                    }
-                    error={<p>Unable to preview this PDF.</p>}
-                    onLoadSuccess={({ numPages }) => {
-                      setPageCount(numPages);
-                      setError(false);
-                    }}
-                    onLoadError={() => setError(true)}
-                  >
-                    <Page
-                      pageNumber={1}
-                      width={360}
-                      renderTextLayer={false}
-                      renderAnnotationLayer={false}
-                    />
-                  </Document>
-                ) : (
-                  <p className="py-10 text-sm text-ink-3">Loading preview...</p>
-                )
+                <Document
+                  file={pdfFile}
+                  onLoadSuccess={({ numPages }) => setPageCount(numPages)}
+                  onLoadError={() => setError(true)}
+                  loading={
+                    <p className="py-12 text-center text-sm text-ink-3">
+                      Loading document...
+                    </p>
+                  }
+                >
+                  <Page
+                    pageNumber={page}
+                    width={viewerWidth}
+                    renderTextLayer
+                    renderAnnotationLayer
+                  />
+                </Document>
               ) : (
                 <div className="flex min-h-full items-center justify-center">
                   <img

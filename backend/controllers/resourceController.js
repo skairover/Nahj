@@ -45,7 +45,6 @@ function parseTags(value) {
   ].slice(0, 10);
 }
 
-
 // GET /api/resources
 export async function getResources(req, res) {
   try {
@@ -190,14 +189,12 @@ export async function getResourceById(req, res) {
   }
 }
 
-
 const previewableMimeTypes = new Set([
   "application/pdf",
   "image/jpeg",
   "image/png",
   "image/webp",
 ]);
-
 
 export async function previewResource(req, res) {
   try {
@@ -243,9 +240,7 @@ export async function previewResource(req, res) {
 
     // Forward PDF.js byte-range requests to Cloudinary.
     const upstream = await fetch(previewUrl, {
-      headers: req.headers.range
-        ? { Range: req.headers.range }
-        : {},
+      headers: req.headers.range ? { Range: req.headers.range } : {},
     });
 
     if (!upstream.ok || !upstream.body) {
@@ -257,37 +252,35 @@ export async function previewResource(req, res) {
     }
 
     const safeFilename = encodeURIComponent(
-      file.originalName || "nahj-resource"
-    ).replace(/[!'()*]/g, (char) =>
-      `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+      file.originalName || "nahj-resource",
+    ).replace(
+      /[!'()*]/g,
+      (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
     );
 
     res.status(upstream.status);
     res.setHeader("Content-Type", mimeType);
     res.setHeader(
       "Content-Disposition",
-      `inline; filename*=UTF-8''${safeFilename}`
+      `inline; filename*=UTF-8''${safeFilename}`,
     );
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
       "Access-Control-Expose-Headers",
-      "Accept-Ranges, Content-Length, Content-Range"
+      "Accept-Ranges, Content-Length, Content-Range",
     );
 
-    for (const header of [
-      "content-length",
-      "content-range",
-      "accept-ranges",
-    ]) {
+    for (const header of ["content-length", "content-range", "accept-ranges"]) {
       const value = upstream.headers.get(header);
 
       if (value) {
         res.setHeader(
-          header.replace(/(^|-)(\w)/g, (_, separator, char) =>
-            separator + char.toUpperCase()
+          header.replace(
+            /(^|-)(\w)/g,
+            (_, separator, char) => separator + char.toUpperCase(),
           ),
-          value
+          value,
         );
       }
     }
@@ -315,10 +308,68 @@ export async function previewResource(req, res) {
 }
 
 
+export async function getResourceThumbnail(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid resource ID" });
+    }
+
+    const resource = await Resource.findById(id).select("thumbnail");
+
+    if (!resource?.thumbnail?.cloudinaryPublicId) {
+      return res.status(404).json({
+        message: "Thumbnail not available",
+      });
+    }
+
+    const thumbnail = resource.thumbnail;
+
+    const thumbnailUrl = getAuthenticatedDownloadUrl({
+      publicId: thumbnail.cloudinaryPublicId,
+      format: thumbnail.cloudinaryFormat || "png",
+      resourceType: thumbnail.cloudinaryResourceType || "image",
+      deliveryType: thumbnail.cloudinaryDeliveryType || "authenticated",
+      expiresInSeconds: 120,
+      attachment: false,
+    });
+
+    const upstream = await fetch(thumbnailUrl);
+
+    if (!upstream.ok || !upstream.body) {
+      console.error("Cloudinary thumbnail failed:", upstream.status);
+
+      return res.status(502).json({
+        message: "Could not retrieve thumbnail",
+      });
+    }
+
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Content-Disposition", "inline");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+
+    const contentLength = upstream.headers.get("content-length");
+    if (contentLength) {
+      res.setHeader("Content-Length", contentLength);
+    }
+
+    return Readable.fromWeb(upstream.body).pipe(res);
+  } catch (error) {
+    console.error("Get resource thumbnail error:", error);
+
+    return res.status(500).json({
+      message: "Unable to retrieve thumbnail",
+    });
+  }
+}
+
 
 // POST /api/resources
 export async function createResource(req, res) {
   let uploadedAsset = null;
+  let uploadedThumbnail = null;
 
   try {
     if (!req.file?.buffer) {
@@ -347,7 +398,9 @@ export async function createResource(req, res) {
     const extension = path.extname(originalName).toLowerCase();
 
     if (!extension) {
-      return res.status(400).json({ message: "The uploaded file has no extension" });
+      return res
+        .status(400)
+        .json({ message: "The uploaded file has no extension" });
     }
 
     const requestedAcademicYear = req.body.academicYear
@@ -363,6 +416,23 @@ export async function createResource(req, res) {
       public_id: `nahj/resources/${randomUUID()}${extension}`,
       overwrite: false,
     });
+    // Upload the generated thumbnail separately as a private image.
+    if (
+      req.thumbnailFile?.buffer &&
+      req.thumbnailFile.mimetype === "image/png" &&
+      req.thumbnailFile.size <= 3 * 1024 * 1024
+    ) {
+      try {
+        uploadedThumbnail = await uploadBuffer(req.thumbnailFile.buffer, {
+          resource_type: "image",
+          type: "authenticated",
+          public_id: `nahj/resource-thumbnails/${randomUUID()}`,
+          overwrite: false,
+        });
+      } catch (thumbnailError) {
+        console.error("Thumbnail upload failed:", thumbnailError);
+      }
+    }
 
     const resource = await Resource.create({
       title,
@@ -389,6 +459,16 @@ export async function createResource(req, res) {
         mimeType: req.file.mimetype,
         size: req.file.size,
       },
+      thumbnail: uploadedThumbnail
+        ? {
+            cloudinaryPublicId: uploadedThumbnail.public_id,
+            cloudinaryResourceType: "image",
+            cloudinaryDeliveryType: "authenticated",
+            cloudinaryFormat: uploadedThumbnail.format || "png",
+            mimeType: "image/png",
+            size: req.thumbnailFile.size,
+          }
+        : null,
       author: author._id,
     });
 
@@ -399,6 +479,19 @@ export async function createResource(req, res) {
       resource,
     });
   } catch (error) {
+    if (uploadedThumbnail?.public_id) {
+      try {
+        await deleteCloudinaryAsset(uploadedThumbnail.public_id, {
+          resourceType: "image",
+          deliveryType: "authenticated",
+        });
+      } catch (cleanupError) {
+        console.error(
+          "Could not clean up failed thumbnail:",
+          cleanupError.message,
+        );
+      }
+    }
     if (uploadedAsset?.public_id) {
       try {
         await deleteCloudinaryAsset(uploadedAsset.public_id, {
@@ -406,7 +499,10 @@ export async function createResource(req, res) {
           deliveryType: "authenticated",
         });
       } catch (cleanupError) {
-        console.error("Could not clean up failed resource upload:", cleanupError.message);
+        console.error(
+          "Could not clean up failed resource upload:",
+          cleanupError.message,
+        );
       }
     }
 
@@ -465,7 +561,10 @@ export async function downloadResource(req, res) {
       resource.downloads += 1;
       await resource.save();
 
-      res.setHeader("Content-Type", resource.file.mimeType || "application/octet-stream");
+      res.setHeader(
+        "Content-Type",
+        resource.file.mimeType || "application/octet-stream",
+      );
       res.setHeader(
         "Content-Disposition",
         `attachment; filename*=UTF-8''${encodeURIComponent(resource.file.originalName || "nahj-resource")}`,
@@ -477,7 +576,9 @@ export async function downloadResource(req, res) {
       downloadStream.on("error", (streamError) => {
         console.error("Resource download stream error:", streamError);
         if (!res.headersSent) {
-          res.status(502).json({ message: "The resource download was interrupted." });
+          res
+            .status(502)
+            .json({ message: "The resource download was interrupted." });
         } else {
           res.destroy(streamError);
         }
@@ -498,7 +599,8 @@ export async function downloadResource(req, res) {
       await access(filePath);
     } catch {
       return res.status(404).json({
-        message: "The resource file is unavailable. It may need to be migrated.",
+        message:
+          "The resource file is unavailable. It may need to be migrated.",
       });
     }
 
@@ -532,7 +634,7 @@ export async function likeResource(req, res) {
         },
       },
       {
-       returnDocument: "after",
+        returnDocument: "after",
       },
     ).select("likes");
 
@@ -575,7 +677,7 @@ export async function unlikeResource(req, res) {
         },
       },
       {
-       returnDocument: "after",
+        returnDocument: "after",
       },
     ).select("likes");
 
