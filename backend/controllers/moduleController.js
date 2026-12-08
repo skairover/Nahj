@@ -32,22 +32,32 @@ export async function getModules(req, res) {
 
     const filter = { isActive: true };
 
-    for (const [field, value] of Object.entries({
-      university,
-      faculty,
-      department,
-      program,
-      semester,
-    })) {
-      const normalized = cleanText(value);
+for (const [field, value] of Object.entries({
+  university,
+  faculty,
+  department,
+  academicYear,
+  semester,
+})) {
+  const normalizedValue = cleanText(value);
 
-      if (normalized) {
-        filter[field] = {
-          $regex: escapeRegex(normalized),
-          $options: "i",
-        };
-      }
-    }
+  if (normalizedValue) {
+    filter[field] =
+      field === "academicYear"
+        ? Number(normalizedValue)
+        : normalizedValue;
+  }
+}
+
+if (program === "__none__") {
+  filter.program = { $in: ["", null] };
+} else {
+  const normalizedProgram = cleanText(program);
+
+  if (normalizedProgram) {
+    filter.program = normalizedProgram;
+  }
+}
 
     if (academicYear !== undefined && academicYear !== "") {
       const year = Number(academicYear);
@@ -197,6 +207,111 @@ export async function getModuleById(req, res) {
 
     return res.status(500).json({
       message: "Failed to retrieve module",
+    });
+  }
+}
+
+// GET /api/modules/options?field=faculty&university=...
+export async function getModuleOptions(req, res) {
+  try {
+    const allowedFields = [
+      "university",
+      "faculty",
+      "department",
+      "program",
+      "academicYear",
+      "semester",
+    ];
+
+    const field = cleanText(req.query.field, 30);
+
+    if (!allowedFields.includes(field)) {
+      return res.status(400).json({
+        message: "Invalid module option field",
+      });
+    }
+
+    const filter = { isActive: true };
+
+    for (const filterField of allowedFields) {
+      if (filterField === field) continue;
+
+      const value = req.query[filterField];
+
+      if (value === undefined || value === "") continue;
+
+      if (filterField === "program" && value === "__none__") {
+        filter.program = { $in: ["", null] };
+        continue;
+      }
+
+      if (filterField === "academicYear") {
+        const year = Number(value);
+
+        if (!Number.isInteger(year) || year < 1 || year > 5) {
+          return res.status(400).json({
+            message: "Invalid academic year",
+          });
+        }
+
+        filter.academicYear = year;
+        continue;
+      }
+
+      filter[filterField] = cleanText(value);
+    }
+
+    const values = await Module.distinct(field, filter);
+
+    const uniqueValues = new Map();
+
+    for (const value of values) {
+      if (value === null || value === undefined) continue;
+
+      const normalized = String(value).trim();
+
+      if (!normalized) continue;
+
+      const key = normalized.toLowerCase();
+
+      if (!uniqueValues.has(key)) {
+        uniqueValues.set(key, normalized);
+      }
+    }
+
+    const options = [...uniqueValues.values()].map((value) => ({
+      value: String(value),
+      label:
+        field === "academicYear"
+          ? `Year ${value}`
+          : field === "semester"
+            ? `Semester ${value}`
+            : value,
+    }));
+
+    if (
+      field === "program" &&
+      values.some((value) => value === "" || value === null)
+    ) {
+      options.push({
+        value: "__none__",
+        label: "Program not specified",
+      });
+    }
+
+    options.sort((a, b) =>
+      a.label.localeCompare(b.label, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      })
+    );
+
+    return res.json({ options });
+  } catch (error) {
+    console.error("Get module options error:", error);
+
+    return res.status(500).json({
+      message: "Failed to retrieve module options",
     });
   }
 }

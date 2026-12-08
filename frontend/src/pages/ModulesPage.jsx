@@ -22,14 +22,19 @@ const initialFilters = {
   university: "",
   faculty: "",
   department: "",
+  program: "",
   academicYear: "",
   semester: "",
 };
 
-const semesters = Array.from(
-  { length: 10 },
-  (_, index) => `S${index + 1}`
-);
+const hierarchy = [
+  "university",
+  "faculty",
+  "department",
+  "program",
+  "academicYear",
+  "semester",
+];
 
 function ModuleItem({ module }) {
   const academicDetails = [
@@ -48,7 +53,7 @@ function ModuleItem({ module }) {
     <li>
       <Link
         to={`/modules/${module._id}`}
-        className="group block px-4 py-5 transition-colors hover:bg-raised/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-strong"
+        className="group block px-4 py-5 transition-colors hover:bg-raised/40"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -94,6 +99,15 @@ export default function ModulesPage() {
   const [modules, setModules] = useState([]);
   const [filters, setFilters] = useState(initialFilters);
 
+  const [options, setOptions] = useState({
+    university: [],
+    faculty: [],
+    department: [],
+    program: [],
+    academicYear: [],
+    semester: [],
+  });
+
   const [pagination, setPagination] = useState({
     page: 1,
     pages: 1,
@@ -105,6 +119,247 @@ export default function ModulesPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
+  // Retrieve options for one level of the academic hierarchy.
+  async function fetchOptions(field, params = {}) {
+    const { data } = await api.get("/api/modules/options", {
+      params: {
+        field,
+        ...params,
+      },
+    });
+
+    return data.options || [];
+  }
+
+  // Load universities.
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchOptions("university")
+      .then((values) => {
+        if (!cancelled) {
+          setOptions((current) => ({
+            ...current,
+            university: values,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Load universities error:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load faculties belonging to the selected university.
+  useEffect(() => {
+    let cancelled = false;
+
+    setOptions((current) => ({
+      ...current,
+      faculty: [],
+      department: [],
+      program: [],
+      academicYear: [],
+      semester: [],
+    }));
+
+    if (!filters.university) return undefined;
+
+    fetchOptions("faculty", {
+      university: filters.university,
+    })
+      .then((values) => {
+        if (!cancelled) {
+          setOptions((current) => ({
+            ...current,
+            faculty: values,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Load faculties error:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [filters.university]);
+
+  // Load departments belonging to the selected faculty.
+  useEffect(() => {
+    let cancelled = false;
+
+    setOptions((current) => ({
+      ...current,
+      department: [],
+      program: [],
+      academicYear: [],
+      semester: [],
+    }));
+
+    if (!filters.university || !filters.faculty) {
+      return undefined;
+    }
+
+    fetchOptions("department", {
+      university: filters.university,
+      faculty: filters.faculty,
+    })
+      .then((values) => {
+        if (!cancelled) {
+          setOptions((current) => ({
+            ...current,
+            department: values,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Load departments error:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [filters.university, filters.faculty]);
+
+  // Load academic programs belonging to the department.
+  useEffect(() => {
+    let cancelled = false;
+
+    setOptions((current) => ({
+      ...current,
+      program: [],
+      academicYear: [],
+      semester: [],
+    }));
+
+    if (
+      !filters.university ||
+      !filters.faculty ||
+      !filters.department
+    ) {
+      return undefined;
+    }
+
+    fetchOptions("program", {
+      university: filters.university,
+      faculty: filters.faculty,
+      department: filters.department,
+    })
+      .then((values) => {
+        if (!cancelled) {
+          setOptions((current) => ({
+            ...current,
+            program: values,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Load programs error:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    filters.university,
+    filters.faculty,
+    filters.department,
+  ]);
+
+  // Load academic years belonging to the selected program.
+  useEffect(() => {
+    let cancelled = false;
+
+    setOptions((current) => ({
+      ...current,
+      academicYear: [],
+      semester: [],
+    }));
+
+    if (!filters.department || !filters.program) {
+      return undefined;
+    }
+
+    fetchOptions("academicYear", {
+      university: filters.university,
+      faculty: filters.faculty,
+      department: filters.department,
+      program: filters.program,
+    })
+      .then((values) => {
+        if (!cancelled) {
+          setOptions((current) => ({
+            ...current,
+            academicYear: values,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Load academic years error:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    filters.university,
+    filters.faculty,
+    filters.department,
+    filters.program,
+  ]);
+
+  // Load semesters belonging to the selected academic year.
+  useEffect(() => {
+    let cancelled = false;
+
+    setOptions((current) => ({
+      ...current,
+      semester: [],
+    }));
+
+    if (
+      !filters.department ||
+      !filters.program ||
+      !filters.academicYear
+    ) {
+      return undefined;
+    }
+
+    fetchOptions("semester", {
+      university: filters.university,
+      faculty: filters.faculty,
+      department: filters.department,
+      program: filters.program,
+      academicYear: filters.academicYear,
+    })
+      .then((values) => {
+        if (!cancelled) {
+          setOptions((current) => ({
+            ...current,
+            semester: values,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Load semesters error:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    filters.university,
+    filters.faculty,
+    filters.department,
+    filters.program,
+    filters.academicYear,
+  ]);
+
+  // Load matching modules.
   useEffect(() => {
     let cancelled = false;
 
@@ -124,7 +379,9 @@ export default function ModulesPage() {
           }
         });
 
-        const { data } = await api.get("/api/modules", { params });
+        const { data } = await api.get("/api/modules", {
+          params,
+        });
 
         if (cancelled) return;
 
@@ -161,21 +418,29 @@ export default function ModulesPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [
-    filters.q,
-    filters.university,
-    filters.faculty,
-    filters.department,
-    filters.academicYear,
-    filters.semester,
-    reloadKey,
-  ]);
+  }, [filters, reloadKey]);
 
   const updateFilter = (field, value) => {
-    setFilters((current) => ({
-      ...current,
-      [field]: value,
-    }));
+    setFilters((current) => {
+      const next = {
+        ...current,
+        [field]: value,
+      };
+
+      const index = hierarchy.indexOf(field);
+
+      if (index !== -1) {
+        hierarchy.slice(index + 1).forEach((child) => {
+          next[child] = "";
+        });
+      }
+
+      return next;
+    });
+  };
+
+  const clearFilters = () => {
+    setFilters(initialFilters);
   };
 
   const loadMore = async () => {
@@ -197,7 +462,9 @@ export default function ModulesPage() {
         }
       });
 
-      const { data } = await api.get("/api/modules", { params });
+      const { data } = await api.get("/api/modules", {
+        params,
+      });
 
       setModules((current) => [
         ...current,
@@ -215,8 +482,30 @@ export default function ModulesPage() {
     }
   };
 
-  const hasFilters = Object.values(filters).some(
-    (value) => value !== ""
+  const hasFilters = Object.entries(filters).some(
+    ([key, value]) => key !== "q" && value !== ""
+  );
+
+  const renderSelect = (
+    field,
+    label,
+    disabled,
+    placeholder
+  ) => (
+    <Select
+      value={filters[field]}
+      disabled={disabled}
+      onChange={(event) => updateFilter(field, event.target.value)}
+      aria-label={label}
+    >
+      <option value="">{placeholder}</option>
+
+      {(options[field] || []).map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </Select>
   );
 
   return (
@@ -226,7 +515,7 @@ export default function ModulesPage() {
         description="Find your academic modules and explore shared study material and discussions."
       />
 
-      <div className="mt-5 flex flex-col gap-3">
+      <div className="mt-5 space-y-4">
         <div className="relative">
           <Search
             size={17}
@@ -238,93 +527,77 @@ export default function ModulesPage() {
             type="search"
             value={filters.q}
             onChange={(event) => updateFilter("q", event.target.value)}
-            placeholder="Search modules by name, code or institution"
+            placeholder="Search modules by name or code"
             aria-label="Search modules"
             className="pl-10"
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Input
-            value={filters.university}
-            onChange={(event) =>
-              updateFilter("university", event.target.value)
-            }
-            placeholder="University"
-            aria-label="Filter by university"
-          />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {renderSelect(
+            "university",
+            "University",
+            false,
+            "Select university"
+          )}
 
-          <Input
-            value={filters.faculty}
-            onChange={(event) =>
-              updateFilter("faculty", event.target.value)
-            }
-            placeholder="Faculty"
-            aria-label="Filter by faculty"
-          />
+          {renderSelect(
+            "faculty",
+            "Faculty",
+            !filters.university,
+            "Select faculty"
+          )}
 
-          <Input
-            value={filters.department}
-            onChange={(event) =>
-              updateFilter("department", event.target.value)
-            }
-            placeholder="Department"
-            aria-label="Filter by department"
-          />
+          {renderSelect(
+            "department",
+            "Department",
+            !filters.faculty,
+            "Select department"
+          )}
 
-          <Select
-            value={filters.academicYear}
-            onChange={(event) =>
-              updateFilter("academicYear", event.target.value)
-            }
-            aria-label="Filter by academic year"
-          >
-            <option value="">All years</option>
-            {[1, 2, 3, 4, 5].map((year) => (
-              <option key={year} value={year}>
-                Year {year}
-              </option>
-            ))}
-          </Select>
+          {renderSelect(
+            "program",
+            "Academic program",
+            !filters.department,
+            "Select program"
+          )}
 
-          <Select
-            value={filters.semester}
-            onChange={(event) =>
-              updateFilter("semester", event.target.value)
-            }
-            aria-label="Filter by semester"
-          >
-            <option value="">All semesters</option>
-            {semesters.map((semester) => (
-              <option key={semester} value={semester}>
-                {semester}
-              </option>
-            ))}
-          </Select>
+          {renderSelect(
+            "academicYear",
+            "Academic year",
+            !filters.program,
+            "Select academic year"
+          )}
+
+          {renderSelect(
+            "semester",
+            "Semester",
+            !filters.academicYear,
+            "Select semester"
+          )}
         </div>
+
+        {hasFilters && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-xs font-medium text-brand-strong hover:underline"
+            >
+              Clear academic filters
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="mt-6 flex items-center justify-between border-b border-line pb-3">
-        <p
-          aria-live="polite"
-          className="text-xs text-ink-3"
-        >
+        <p aria-live="polite" className="text-xs text-ink-3">
           {isLoading
             ? "Loading modules"
             : `${pagination.total} ${
                 pagination.total === 1 ? "module" : "modules"
               }`}
         </p>
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={() => setFilters(initialFilters)}
-            className="text-xs font-medium text-brand-strong hover:underline"
-          >
-            Clear filters
-          </button>
-        )}
       </div>
 
       {isLoading && modules.length === 0 && (
@@ -350,26 +623,15 @@ export default function ModulesPage() {
       {!isLoading && !errorMessage && modules.length === 0 && (
         <EmptyState
           icon={GraduationCap}
-          title={hasFilters ? "No matching modules" : "No modules yet"}
-          description={
-            hasFilters
-              ? "Try changing your search or filters."
-              : "Modules will appear here as students share resources and start academic discussions."
-          }
+          title="No matching modules"
+          description="Try another search or academic selection."
           action={
-            hasFilters ? (
-              <Button
-                variant="secondary"
-                onClick={() => setFilters(initialFilters)}
-              >
-                Clear filters
-              </Button>
-            ) : (
-              <Button as={Link} to="/resources" variant="secondary">
-                <BookOpen size={16} />
-                Browse the library
-              </Button>
-            )
+            <Button
+              variant="secondary"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </Button>
           }
         />
       )}
