@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Bookmark, FilePlus2, Search, TriangleAlert } from "lucide-react";
+import {
+  BookOpen,
+  Bookmark,
+  FilePlus2,
+  Search,
+  TriangleAlert,
+} from "lucide-react";
+import { useCurrentUser } from "../context/CurrentUserContext";
 import PageContainer from "../components/layout/PageContainer";
 import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
@@ -45,6 +52,8 @@ export default function ResourcesPage({
   const [reloadKey, setReloadKey] = useState(0);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [uploadType, setUploadType] = useState(defaultType);
+  const { user } = useCurrentUser();
+  const currentUserId = user?._id || null;
 
   useEffect(() => {
     let cancelled = false;
@@ -196,11 +205,20 @@ export default function ResourcesPage({
             </Button>
           ) : (
             <>
-              <Button as={Link} to="/bookmarks" variant="ghost" className="w-full border border-white/[0.09]">
+              <Button
+                as={Link}
+                to="/bookmarks"
+                variant="ghost"
+                className="w-full border border-white/[0.09]"
+              >
                 <Bookmark size={16} aria-hidden="true" />
                 Saved
               </Button>
-              <Button variant="primary" onClick={() => openUpload()} className="w-full">
+              <Button
+                variant="primary"
+                onClick={() => openUpload()}
+                className="w-full"
+              >
                 <FilePlus2 size={16} aria-hidden="true" />
                 Upload
               </Button>
@@ -225,7 +243,9 @@ export default function ResourcesPage({
                 aria-pressed={active}
                 className={cx(
                   "-mb-px h-11 shrink-0 whitespace-nowrap border-b-2 text-sm font-medium transition-colors",
-                  active ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink-2",
+                  active
+                    ? "border-brand text-ink"
+                    : "border-transparent text-ink-3 hover:text-ink-2",
                 )}
               >
                 {type.label}
@@ -278,7 +298,9 @@ export default function ResourcesPage({
       </div>
 
       <p aria-live="polite" className="mt-6 text-xs text-ink-3">
-        {isLoading ? "Loading" : `${total} ${total === 1 ? "resource" : "resources"}`}
+        {isLoading
+          ? "Loading"
+          : `${total} ${total === 1 ? "resource" : "resources"}`}
       </p>
 
       <div className="mt-1">
@@ -290,7 +312,11 @@ export default function ResourcesPage({
             tone="error"
             title="Resources didn't load"
             description={errorMessage}
-            action={<Button onClick={() => setReloadKey((current) => current + 1)}>Try again</Button>}
+            action={
+              <Button onClick={() => setReloadKey((current) => current + 1)}>
+                Try again
+              </Button>
+            }
           />
         )}
 
@@ -309,7 +335,10 @@ export default function ResourcesPage({
                   Browse the Library
                 </Button>
               ) : (
-                <Button variant="primary" onClick={() => openUpload(filters.type)}>
+                <Button
+                  variant="primary"
+                  onClick={() => openUpload(filters.type)}
+                >
                   <FilePlus2 size={16} aria-hidden="true" />
                   Upload a resource
                 </Button>
@@ -324,8 +353,18 @@ export default function ResourcesPage({
               <li key={resource._id}>
                 <ResourceCard
                   resource={resource}
+                  currentUserId={currentUserId}
                   onBookmarkChange={handleBookmarkChange}
                   showLike={!bookmarksOnly}
+                  onDeleted={(resourceId) => {
+                    setResources((current) =>
+                      current.filter((item) => item._id !== resourceId),
+                    );
+                    setPagination((current) => ({
+                      ...current,
+                      total: Math.max(0, current.total - 1),
+                    }));
+                  }}
                 />
               </li>
             ))}
@@ -334,7 +373,12 @@ export default function ResourcesPage({
 
         {pagination.page < pagination.pages && !isLoading && (
           <div className="pt-6">
-            <Button variant="secondary" onClick={loadMore} loading={isLoadingMore} className="w-full">
+            <Button
+              variant="secondary"
+              onClick={loadMore}
+              loading={isLoadingMore}
+              className="w-full"
+            >
               {isLoadingMore ? "Loading" : "Load more"}
             </Button>
           </div>

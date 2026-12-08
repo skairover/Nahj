@@ -9,15 +9,15 @@ import {
   getResources,
   likeResource,
   unlikeResource,
-    previewResource,
-    getResourceThumbnail
+  previewResource,
+  getResourceThumbnail,
+  deleteResource,
 } from "../controllers/resourceController.js";
 
 import {
   getBookmarkedResources,
   addBookmark,
   removeBookmark,
-  
 } from "../controllers/bookmarkController.js";
 
 const router = express.Router();
@@ -25,6 +25,7 @@ const router = express.Router();
 // Resource library
 router.get("/", auth, getResources);
 router.post("/", auth, uploadResource, createResource);
+router.delete("/:id", auth, deleteResource);
 
 // Bookmarks
 router.get("/bookmarks", auth, getBookmarkedResources);
@@ -37,7 +38,6 @@ router.get("/:id/thumbnail", auth, getResourceThumbnail);
 // Individual resource and download
 router.get("/:id/download", auth, downloadResource);
 router.get("/:id", auth, getResourceById);
-
 
 // Likes
 router.post("/:id/like", auth, likeResource);

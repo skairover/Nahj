@@ -11,6 +11,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Heart,
+  Trash2,
 } from "lucide-react";
 import Avatar from "../chat/components/Avatar";
 import Button from "../ui/Button";
@@ -56,10 +57,14 @@ function formatDate(value) {
 
 export default function ResourceCard({
   resource,
+  currentUserId,
   onBookmarkChange,
   showLike = true,
+  onDeleted,
 }) {
   const author = resource.author || {};
+    const isOwner =
+    Boolean(currentUserId) && String(currentUserId) === String(author._id);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(
     Boolean(resource.isBookmarked),
@@ -68,6 +73,8 @@ export default function ResourceCard({
   const [isLiked, setIsLiked] = useState(Boolean(resource.isLiked));
   const [likesCount, setLikesCount] = useState(resource.likesCount || 0);
   const [isLiking, setIsLiking] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+  
 
   const handleBookmarkToggle = async () => {
     if (isBookmarking) return;
@@ -155,6 +162,31 @@ export default function ResourceCard({
     }
   };
 
+    const handleDelete = async () => {
+      const confirmed = window.confirm(
+        "Delete this resource? This cannot be undone.",
+      );
+  
+      if (!confirmed || isDeleting) return;
+  
+      setIsDeleting(true);
+  
+      try {
+        await api.delete(`/api/resources/${resource._id}`);
+  
+        onDeleted?.(resource._id);
+  
+        toast.success("Resource deleted successfully");
+      } catch (error) {
+        console.error("Delete resource error:", error);
+  
+        toast.error(error.response?.data?.message || "Unable to delete resource");
+      } finally {
+        setIsDeleting(false);
+      }
+    };
+  
+
   const meta = [
     resource.module,
     resource.professor,
@@ -224,6 +256,18 @@ export default function ResourceCard({
             </div>
 
             <div className="flex items-center gap-1">
+                      {isOwner && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={handleDelete}
+                            loading={isDeleting}
+                            aria-label="Delete question"
+                            className="hover:text-danger"
+                          >
+                            {!isDeleting && <Trash2 size={16} />}
+                          </Button>
+                      )}
               <Button
                 variant="ghost"
                 size="icon-sm"

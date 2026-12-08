@@ -4,6 +4,7 @@ import Answer from "../models/Answer.js";
 import User from "../models/User.js";
 import AnswerComment from "../models/AnswerComment.js";
 import createNotification from "../utils/CreateNotification.js";
+import resolveOrCreateModule from "../utils/resolveOrCreateModule.js";
 
 const authorFields = "name username avatar color university faculty department";
 
@@ -53,6 +54,7 @@ export async function getQuestions(req, res) {
     const {
       q = "",
       module,
+      moduleId,
       university,
       faculty,
       department,
@@ -67,6 +69,15 @@ export async function getQuestions(req, res) {
     );
 
     const filter = {};
+    if (moduleId) {
+  if (!mongoose.isValidObjectId(moduleId)) {
+    return res.status(400).json({
+      message: "Invalid module ID",
+    });
+  }
+
+  filter.moduleId = moduleId;
+}
 
     for (const [field, value] of Object.entries({
       module,
@@ -240,24 +251,41 @@ export async function createQuestion(req, res) {
     const requestedAcademicYear = req.body.academicYear
       ? Number(req.body.academicYear)
       : author.academicYear;
+    const university =
+      cleanText(req.body.university, 150) || author.university || "";
+
+    const faculty = cleanText(req.body.faculty, 150) || author.faculty || "";
+
+    const department =
+      cleanText(req.body.department, 150) || author.department || "";
+
+    const semester = cleanText(req.body.semester, 20);
+    const program = cleanText(req.body.program, 150);
+
+    const resolvedModule = await resolveOrCreateModule({
+      name: module,
+      university,
+      faculty,
+      department,
+      program,
+      academicYear: requestedAcademicYear,
+      semester,
+      createdBy: author._id,
+    });
 
     const question = await Question.create({
       title,
       body,
       module,
 
-      university:
-        cleanText(req.body.university, 150) || author.university || "",
+      moduleId: resolvedModule?._id || null,
 
-      faculty: cleanText(req.body.faculty, 150) || author.faculty || "",
-
-      department:
-        cleanText(req.body.department, 150) || author.department || "",
-
-      semester: cleanText(req.body.semester, 20),
+      university,
+      faculty,
+      department,
+      semester,
 
       academicYear: requestedAcademicYear,
-
       tags: parseTags(req.body.tags),
 
       author: author._id,
@@ -306,7 +334,7 @@ export async function likeQuestion(req, res) {
           likes: userId,
         },
       },
-      {returnDocument: "after" }
+      { returnDocument: "after" },
     ).select("likes author");
 
     const newlyLiked = Boolean(question);
@@ -323,7 +351,7 @@ export async function likeQuestion(req, res) {
 
     if (newlyLiked) {
       await createNotification({
-          io: req.app.get("io"),
+        io: req.app.get("io"),
         recipient: question.author,
         sender: userId,
         type: "question_like",

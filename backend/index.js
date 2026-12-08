@@ -22,7 +22,7 @@ import resourceRoutes from "./routes/resources.js";
 import questionRoutes from "./routes/questions.js";
 import notificationRoutes from "./routes/notifications.js";
 import roomRoutes from "./routes/rooms.js";
-
+import moduleRoutes from "./routes/modules.js";
 
 
 const app = express();
@@ -47,6 +47,7 @@ app.use("/api/resources", resourceRoutes);
 app.use("/api/questions", questionRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/rooms", roomRoutes);
+app.use("/api/modules", moduleRoutes);
 app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 app.get("/", (req, res) => {

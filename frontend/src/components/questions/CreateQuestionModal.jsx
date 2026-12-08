@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Send } from "lucide-react";
 import api from "../../api/api";
@@ -14,9 +14,19 @@ const initialForm = {
   tags: "",
 };
 
-export default function CreateQuestionModal({ isOpen, onClose, onCreated }) {
+export default function CreateQuestionModal({ isOpen, onClose, onCreated,  selectedModule = null, }) {
   const [form, setForm] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+  if (!isOpen || !selectedModule) return;
+
+  setForm((current) => ({
+    ...current,
+    module: selectedModule.name || "",
+    semester: selectedModule.semester || "",
+  }));
+}, [isOpen, selectedModule?._id]);
 
   const updateField = (field, value) => {
     setForm((current) => ({
@@ -36,13 +46,21 @@ export default function CreateQuestionModal({ isOpen, onClose, onCreated }) {
     setIsSubmitting(true);
 
     try {
-      const { data } = await api.post("/api/questions", {
-        title: form.title.trim(),
-        body: form.body.trim(),
-        module: form.module.trim(),
-        semester: form.semester,
-        tags: form.tags,
-      });
+const { data } = await api.post("/api/questions", {
+  title: form.title.trim(),
+  body: form.body.trim(),
+  module: form.module.trim(),
+  semester: selectedModule?.semester || form.semester,
+  tags: form.tags,
+
+  ...(selectedModule && {
+    university: selectedModule.university,
+    faculty: selectedModule.faculty,
+    department: selectedModule.department,
+    program: selectedModule.program || "",
+    academicYear: selectedModule.academicYear,
+  }),
+});
 
       toast.success("Question published successfully");
       onCreated?.(data.question);
@@ -109,6 +127,7 @@ export default function CreateQuestionModal({ isOpen, onClose, onCreated }) {
               value={form.module}
               onChange={(event) => updateField("module", event.target.value)}
               maxLength={100}
+                readOnly={Boolean(selectedModule)}
               placeholder="e.g. Urban planning"
               required
             />
@@ -117,6 +136,7 @@ export default function CreateQuestionModal({ isOpen, onClose, onCreated }) {
           <Field label="Semester" optional>
             <Select
               value={form.semester}
+              disabled={Boolean(selectedModule)}
               onChange={(event) => updateField("semester", event.target.value)}
             >
               <option value="">Select semester</option>

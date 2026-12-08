@@ -25,6 +25,8 @@ const RoomsPage = lazy(() => import("./pages/RoomsPage"));
 const RoomWorkspace = lazy(() => import("./pages/RoomWorkspace"));
 const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
+const ModulePage = lazy(() => import("./pages/ModulePage"));
+const ModulesPage = lazy(() => import("./pages/ModulesPage"));
 
 function PageFallback() {
   return (
@@ -81,7 +83,6 @@ const App = () => {
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/reset-password" element={<ResetPassword />} />
 
-
               <Route element={<AppShell />}>
                 <Route path="/" element={<HomePage />} />
                 <Route
@@ -114,6 +115,8 @@ const App = () => {
                   path="/questions/:id"
                   element={<QuestionDiscussionPage />}
                 />
+                <Route path="/modules" element={<ModulesPage />} />
+                <Route path="/modules/:id" element={<ModulePage />} />
                 <Route path="/rooms" element={<RoomsPage />} />
                 <Route path="/rooms/:id" element={<RoomWorkspace />} />
                 <Route path="/chats" element={<Chats />} />

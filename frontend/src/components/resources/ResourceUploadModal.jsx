@@ -29,6 +29,7 @@ const emptyForm = {
   academicYear: "",
   examYear: "",
   tags: "",
+  program:""
 };
 
 async function createResourceThumbnail(file) {
@@ -115,6 +116,7 @@ export default function ResourceUploadModal({
   onClose,
   onUploaded,
   initialType,
+    selectedModule = null,
 }) {
   const [form, setForm] = useState(() => ({
     ...emptyForm,
@@ -123,32 +125,54 @@ export default function ResourceUploadModal({
   const [file, setFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
+useEffect(() => {
+  if (!isOpen) return undefined;
 
-    let cancelled = false;
+  let cancelled = false;
 
-    api
-      .get("/api/users/me")
-      .then(({ data }) => {
-        if (cancelled) return;
-        const user = data.user || {};
-        setForm((current) => ({
-          ...current,
-          university: user.university || "",
-          faculty: user.faculty || "",
-          department: user.department || "",
-          academicYear: user.academicYear ? String(user.academicYear) : "",
-        }));
-      })
-      .catch(() => {
-        // The form remains usable when profile information is unavailable.
-      });
+  if (selectedModule) {
+    setForm((current) => ({
+      ...current,
+      module: selectedModule.name || "",
+      university: selectedModule.university || "",
+      faculty: selectedModule.faculty || "",
+      department: selectedModule.department || "",
+      program: selectedModule.program || "",
+      semester: selectedModule.semester || "",
+      academicYear: selectedModule.academicYear
+        ? String(selectedModule.academicYear)
+        : "",
+    }));
 
     return () => {
       cancelled = true;
     };
-  }, [isOpen, initialType]);
+  }
+
+  api
+    .get("/api/users/me")
+    .then(({ data }) => {
+      if (cancelled) return;
+
+      const user = data.user || {};
+
+      setForm((current) => ({
+        ...current,
+        university: user.university || "",
+        faculty: user.faculty || "",
+        department: user.department || "",
+        academicYear: user.academicYear
+          ? String(user.academicYear)
+          : "",
+      }));
+    })
+    .catch(() => {
+    });
+
+  return () => {
+    cancelled = true;
+  };
+}, [isOpen, initialType, selectedModule?._id]);
 
   if (!isOpen) return null;
 
@@ -269,6 +293,7 @@ try {
                 onChange={handleChange}
                 required
                 maxLength={100}
+                  readOnly={Boolean(selectedModule)}
                 placeholder="e.g. Urban Sociology"
                 className={inputClass}
               />
@@ -318,6 +343,7 @@ try {
               Semester
               <select
                 name="semester"
+                disabled={Boolean(selectedModule)}
                 value={form.semester}
                 onChange={handleChange}
                 className={inputClass}
@@ -358,6 +384,7 @@ try {
                 value={form.university}
                 onChange={handleChange}
                 maxLength={150}
+                readOnly={Boolean(selectedModule)}
                 placeholder="Your university"
                 className={inputClass}
               />
@@ -370,6 +397,7 @@ try {
                 value={form.faculty}
                 onChange={handleChange}
                 maxLength={150}
+                readOnly={Boolean(selectedModule)}
                 placeholder="Your faculty"
                 className={inputClass}
               />
@@ -382,6 +410,7 @@ try {
                 value={form.department}
                 onChange={handleChange}
                 maxLength={150}
+                readOnly={Boolean(selectedModule)}
                 placeholder="Your department"
                 className={inputClass}
               />
@@ -391,6 +420,7 @@ try {
               Academic year
               <select
                 name="academicYear"
+                disabled={Boolean(selectedModule)}
                 value={form.academicYear}
                 onChange={handleChange}
                 className={inputClass}

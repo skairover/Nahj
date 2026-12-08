@@ -96,6 +96,12 @@ const resourceSchema = new mongoose.Schema(
       trim: true,
       maxlength: 100,
     },
+    moduleId: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "Module",
+  default: null,
+  index: true,
+},
     professor: {
       type: String,
       trim: true,

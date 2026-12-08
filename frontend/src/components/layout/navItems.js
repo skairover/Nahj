@@ -1,6 +1,8 @@
+
 import {
   Bell,
   Bookmark,
+  GraduationCap,
   Home,
   LibraryBig,
   MessageCircle,
@@ -10,11 +12,21 @@ import {
 
 /**
  * Single source of truth for navigation.
- * `match` lists the path prefixes that should light the item up, so the Library
- * stays active on /summaries and /exams and Messages on /chat/:id.
  */
 export const primaryNav = [
-  { label: "Home", to: "/", icon: Home, match: ["/"], exact: true },
+  {
+    label: "Home",
+    to: "/",
+    icon: Home,
+    match: ["/"],
+    exact: true,
+  },
+  {
+    label: "Modules",
+    to: "/modules",
+    icon: GraduationCap,
+    match: ["/modules"],
+  },
   {
     label: "Library",
     to: "/resources",
@@ -28,13 +40,6 @@ export const primaryNav = [
     match: ["/questions"],
   },
   {
-    label: "Study rooms",
-    shortLabel: "Rooms",
-    to: "/rooms",
-    icon: Users,
-    match: ["/rooms"],
-  },
-  {
     label: "Messages",
     to: "/chats",
     icon: MessageCircle,
@@ -44,7 +49,18 @@ export const primaryNav = [
 ];
 
 export const secondaryNav = [
-  { label: "Saved", to: "/bookmarks", icon: Bookmark, match: ["/bookmarks"] },
+  {
+    label: "Study rooms",
+    to: "/rooms",
+    icon: Users,
+    match: ["/rooms"],
+  },
+  {
+    label: "Saved",
+    to: "/bookmarks",
+    icon: Bookmark,
+    match: ["/bookmarks"],
+  },
   {
     label: "Notifications",
     to: "/notifications",
@@ -56,7 +72,9 @@ export const secondaryNav = [
 
 export function isItemActive(item, pathname) {
   if (item.exact) return pathname === item.to;
+
   return item.match.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    (prefix) =>
+      pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }

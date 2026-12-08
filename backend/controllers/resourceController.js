@@ -11,6 +11,7 @@ import {
   getAuthenticatedDownloadUrl,
   uploadBuffer,
 } from "../services/cloudinary.js";
+import resolveOrCreateModule from "../utils/resolveOrCreateModule.js";
 
 const resourceTypes = new Set([
   "summary",
@@ -52,6 +53,7 @@ export async function getResources(req, res) {
       q = "",
       type,
       module,
+      moduleId,
       university,
       faculty,
       department,
@@ -65,6 +67,15 @@ export async function getResources(req, res) {
       Math.max(1, Number.parseInt(req.query.limit, 10) || 12),
     );
     const filter = {};
+    if (moduleId) {
+  if (!mongoose.isValidObjectId(moduleId)) {
+    return res.status(400).json({
+      message: "Invalid module ID",
+    });
+  }
+
+  filter.moduleId = moduleId;
+}
 
     if (type) {
       const normalizedType = String(type).trim().toLowerCase();
@@ -251,10 +262,9 @@ export async function previewResource(req, res) {
       });
     }
 
-
     res.status(upstream.status);
     res.setHeader("Content-Type", mimeType);
-res.setHeader("Content-Disposition", "inline");
+    res.setHeader("Content-Disposition", "inline");
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
@@ -297,7 +307,6 @@ res.setHeader("Content-Disposition", "inline");
     });
   }
 }
-
 
 export async function getResourceThumbnail(req, res) {
   try {
@@ -356,7 +365,6 @@ export async function getResourceThumbnail(req, res) {
   }
 }
 
-
 // POST /api/resources
 export async function createResource(req, res) {
   let uploadedAsset = null;
@@ -397,17 +405,26 @@ export async function createResource(req, res) {
     const requestedAcademicYear = req.body.academicYear
       ? Number(req.body.academicYear)
       : author.academicYear;
+
     const examYear = req.body.examYear ? Number(req.body.examYear) : undefined;
 
-    // Academic files are uploaded as authenticated raw assets. The original
-    // file is not publicly accessible through its Cloudinary delivery URL.
+    const university =
+      cleanText(req.body.university, 150) || author.university || "";
+
+    const faculty = cleanText(req.body.faculty, 150) || author.faculty || "";
+
+    const department =
+      cleanText(req.body.department, 150) || author.department || "";
+
+    const semester = cleanText(req.body.semester, 20);
+    const program = cleanText(req.body.program, 150);
+
     uploadedAsset = await uploadBuffer(req.file.buffer, {
       resource_type: "raw",
       type: "authenticated",
       public_id: `nahj/resources/${randomUUID()}${extension}`,
       overwrite: false,
     });
-    // Upload the generated thumbnail separately as a private image.
     if (
       req.thumbnailFile?.buffer &&
       req.thumbnailFile.mimetype === "image/png" &&
@@ -424,19 +441,28 @@ export async function createResource(req, res) {
         console.error("Thumbnail upload failed:", thumbnailError);
       }
     }
+    const resolvedModule = await resolveOrCreateModule({
+      name: module,
+      university,
+      faculty,
+      department,
+      program,
+      academicYear: requestedAcademicYear,
+      semester,
+      createdBy: author._id,
+    });
 
     const resource = await Resource.create({
       title,
       description: cleanText(req.body.description, 1000),
       type,
       module,
+      moduleId: resolvedModule?._id || null,
       professor: cleanText(req.body.professor, 100),
-      university:
-        cleanText(req.body.university, 150) || author.university || "",
-      faculty: cleanText(req.body.faculty, 150) || author.faculty || "",
-      department:
-        cleanText(req.body.department, 150) || author.department || "",
-      semester: cleanText(req.body.semester, 20),
+      university,
+      faculty,
+      department,
+      semester,
       academicYear: requestedAcademicYear,
       examYear,
       tags: parseTags(req.body.tags),
@@ -688,6 +714,44 @@ export async function unlikeResource(req, res) {
 
     return res.status(500).json({
       message: "Failed to remove like",
+    });
+  }
+}
+
+export async function deleteResource(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid resource ID",
+      });
+    }
+
+    const resource = await Resource.findById(id);
+
+    if (!resource) {
+      return res.status(404).json({
+        message: "Resource not found",
+      });
+    }
+
+    if (String(resource.author) !== String(req.user.userId)) {
+      return res.status(403).json({
+        message: "You cannot delete this resource",
+      });
+    }
+
+    await resource.deleteOne();
+
+    return res.json({
+      message: "Resource deleted successfully",
+    });
+  } catch (error) {
+    console.error("Delete resource error:", error);
+
+    return res.status(500).json({
+      message: "Failed to delete resuorce",
     });
   }
 }
