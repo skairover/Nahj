@@ -87,6 +87,22 @@ export default function HomePage() {
 
   const [feedFilters, setFeedFilters] = useState(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
+ 
+  const selectedModuleIds = useMemo(
+  () =>
+    (user?.selectedModules || [])
+      .map((module) => module?._id)
+      .filter(Boolean),
+  [user?.selectedModules],
+);
+
+const selectedModuleParams = useMemo(
+  () =>
+    !appliedFilters.module && selectedModuleIds.length > 0
+      ? { moduleIds: selectedModuleIds.join(",") }
+      : {},
+  [appliedFilters.module, selectedModuleIds],
+);
 
   const handleFeedFilterChange = (key, value) => {
     setFeedFilters((current) => ({ ...current, [key]: value }));
@@ -112,8 +128,13 @@ export default function HomePage() {
       setErrorMessage("");
       setPartialError("");
 
-      const params = { ...toParams(appliedFilters), page: 1, limit: PAGE_SIZE, sort: "newest" };
-
+const params = {
+  ...toParams(appliedFilters),
+  ...selectedModuleParams,
+  page: 1,
+  limit: PAGE_SIZE,
+  sort: "newest",
+};
       const [questionsResult, resourcesResult] = await Promise.allSettled([
         api.get("/api/questions", { params }),
         api.get("/api/resources", { params }),
@@ -163,7 +184,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey, appliedFilters]);
+  }, [reloadKey, appliedFilters, selectedModuleParams]);
 
   const hasMore = useMemo(
     () =>
@@ -177,8 +198,12 @@ export default function HomePage() {
 
     setIsLoadingMore(true);
 
-    const base = { ...toParams(appliedFilters), limit: PAGE_SIZE, sort: "newest" };
-    const requests = [];
+const base = {
+  ...toParams(appliedFilters),
+  ...selectedModuleParams,
+  limit: PAGE_SIZE,
+  sort: "newest",
+};    const requests = [];
     const kinds = [];
 
     if (pagination.questions.page < pagination.questions.pages) {
@@ -225,8 +250,13 @@ export default function HomePage() {
     }
 
     setIsLoadingMore(false);
-  }, [appliedFilters, hasMore, isLoadingMore, pagination]);
-
+}, [
+  appliedFilters,
+  selectedModuleParams,
+  hasMore,
+  isLoadingMore,
+  pagination,
+]);
   const handleQuestionUpdated = (updatedQuestion) => {
     setFeedItems((current) =>
       mergeFeedItems(current, [

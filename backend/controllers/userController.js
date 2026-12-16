@@ -3,6 +3,46 @@ import mongoose from "mongoose";
 import Follow from "../models/Follow.js";
 import { randomUUID } from "node:crypto";
 import { deleteCloudinaryAsset, uploadImageDataUri } from "../services/cloudinary.js";
+import Module from "../models/Module.js";
+const selectedModuleFields =
+  "name code university faculty department program academicYear semester";
+
+function normalizeAcademicValue(value) {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function moduleMatchesProfile(module, user) {
+  const fields = [
+    "university",
+    "faculty",
+    "department",
+    "program",
+    "semester",
+  ];
+
+  for (const field of fields) {
+    if (
+      user[field] &&
+      normalizeAcademicValue(user[field]) !==
+        normalizeAcademicValue(module[field])
+    ) {
+      return false;
+    }
+  }
+
+  if (
+    user.academicYear &&
+    user.academicYear !== module.academicYear
+  ) {
+    return false;
+  }
+
+  return true;
+}
 
 async function addFollowInfo(user, targetId, viewerId) {
   const isOwnProfile = String(targetId) === String(viewerId);
@@ -69,7 +109,7 @@ export async function getUserProfile(req, res) {
 
     const user = await User.findById(id)
       .select(
-        "name username avatar coverImage bio university faculty department location website academicYear color isOnline lastSeen profileVisibility",
+        "name username avatar coverImage bio university faculty department program semester location website academicYear color isOnline lastSeen profileVisibility",
       )
       .lean();
 
@@ -135,14 +175,14 @@ export async function getUserProfile(req, res) {
 }
 
 const profileFields =
-  "name username email avatar coverImage bio university faculty department location website academicYear color isOnline lastSeen profileVisibility";
-
+  "name username email avatar coverImage bio university faculty department program semester location website academicYear color isOnline lastSeen profileVisibility selectedModules";
 // GET authenticated user's profile
 export async function getMyProfile(req, res) {
   try {
-    const user = await User.findById(req.user.userId)
-      .select(profileFields)
-      .lean();
+const user = await User.findById(req.user.userId)
+  .select(profileFields)
+  .populate("selectedModules", selectedModuleFields)
+  .lean();
 
     if (!user) {
       return res.status(404).json({
@@ -192,6 +232,8 @@ export async function updateMyProfile(req, res) {
       "website",
       "academicYear",
       "profileVisibility",
+      "program",
+"semester",
     ];
 
     const updates = {};
@@ -222,8 +264,7 @@ export async function updateMyProfile(req, res) {
 
     const previousImagesToDelete = [];
 
-    // The profile editor currently sends compressed data URLs. Store those
-    // image bytes in Cloudinary instead of growing the MongoDB user document.
+
     for (const field of ["avatar", "coverImage"]) {
       const dataUri = updates[field];
       if (typeof dataUri !== "string" || !dataUri.startsWith("data:image/")) {
@@ -264,12 +305,12 @@ export async function updateMyProfile(req, res) {
         runValidators: true,
       },
     ).select(profileFields);
+    await user.populate("selectedModules", selectedModuleFields);
 
     if (!user) {
       throw new Error("User not found");
     }
 
-    // Delete replaced images only after the database points to the new ones.
     for (const publicId of previousImagesToDelete) {
       try {
         await deleteCloudinaryAsset(publicId, {
@@ -286,7 +327,6 @@ export async function updateMyProfile(req, res) {
       user,
     });
   } catch (err) {
-    // Avoid leaving newly uploaded images orphaned when profile saving fails.
     for (const asset of newlyUploadedImages) {
       try {
         await deleteCloudinaryAsset(asset.publicId, {
@@ -309,6 +349,117 @@ export async function updateMyProfile(req, res) {
     console.error("Profile update error:", err);
     return res.status(502).json({
       message: "Failed to update profile. Please try again.",
+    });
+  }
+}
+
+// POST /api/users/me/modules/:moduleId
+export async function addMyModule(req, res) {
+  try {
+    const { moduleId } = req.params;
+
+    if (!mongoose.isValidObjectId(moduleId)) {
+      return res.status(400).json({
+        message: "Invalid module ID",
+      });
+    }
+
+    const [user, academicModule] = await Promise.all([
+      User.findById(req.user.userId),
+      Module.findOne({
+        _id: moduleId,
+        isActive: true,
+      }),
+    ]);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    if (!academicModule) {
+      return res.status(404).json({
+        message: "Module not found",
+      });
+    }
+
+    if (!moduleMatchesProfile(academicModule, user)) {
+      return res.status(409).json({
+        message:
+          "This module does not match your academic profile. Update your profile first.",
+      });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      user._id,
+      {
+        $addToSet: {
+          selectedModules: academicModule._id,
+        },
+      },
+      {
+        returnDocument: "after",
+        runValidators: true,
+      },
+    )
+      .select(profileFields)
+      .populate("selectedModules", selectedModuleFields);
+
+    return res.json({
+      message: "Module added to your study list",
+      selectedModules: updatedUser.selectedModules,
+    });
+  } catch (error) {
+    console.error("Add selected module error:", error);
+
+    return res.status(500).json({
+      message: "Failed to add module",
+    });
+  }
+}
+
+// DELETE /api/users/me/modules/:moduleId
+export async function removeMyModule(req, res) {
+  try {
+    const { moduleId } = req.params;
+
+    if (!mongoose.isValidObjectId(moduleId)) {
+      return res.status(400).json({
+        message: "Invalid module ID",
+      });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user.userId,
+      {
+        $pull: {
+          selectedModules: moduleId,
+        },
+      },
+      {
+        returnDocument: "after",
+        runValidators: true,
+      },
+    )
+      .select(profileFields)
+      .populate("selectedModules", selectedModuleFields);
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    return res.json({
+      message: "Module removed from your study list",
+      selectedModules: updatedUser.selectedModules,
+    });
+  } catch (error) {
+    console.error("Remove selected module error:", error);
+
+    return res.status(500).json({
+      message: "Failed to remove module",
     });
   }
 }

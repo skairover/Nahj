@@ -55,6 +55,7 @@ export async function getQuestions(req, res) {
       q = "",
       module,
       moduleId,
+      moduleIds,
       university,
       faculty,
       department,
@@ -69,15 +70,34 @@ export async function getQuestions(req, res) {
     );
 
     const filter = {};
-    if (moduleId) {
-  if (!mongoose.isValidObjectId(moduleId)) {
-    return res.status(400).json({
-      message: "Invalid module ID",
-    });
-  }
+    const requestedModuleIds = moduleIds
+      ? String(moduleIds)
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean)
+      : [];
 
-  filter.moduleId = moduleId;
-}
+    if (requestedModuleIds.length > 0) {
+      if (
+        moduleId ||
+        requestedModuleIds.length > 30 ||
+        requestedModuleIds.some((id) => !mongoose.isValidObjectId(id))
+      ) {
+        return res.status(400).json({
+          message: "Invalid module IDs",
+        });
+      }
+
+      filter.moduleId = { $in: requestedModuleIds };
+    } else if (moduleId) {
+      if (!mongoose.isValidObjectId(moduleId)) {
+        return res.status(400).json({
+          message: "Invalid module ID",
+        });
+      }
+
+      filter.moduleId = moduleId;
+    }
 
     for (const [field, value] of Object.entries({
       module,
@@ -114,28 +134,64 @@ export async function getQuestions(req, res) {
 
     const sortOrder = req.query.sort === "newest" ? "newest" : "popular";
 
-    const [questions, total] = await Promise.all([
-      Question.aggregate([
-        { $match: filter },
-        {
-          $addFields: {
-            upvotesCount: {
-              $size: { $ifNull: ["$likes", []] },
-            },
-          },
-        },
-        {
-          $sort:
-            sortOrder === "popular"
-              ? { upvotesCount: -1, createdAt: -1 }
-              : { createdAt: -1 },
-        },
-        { $skip: (page - 1) * limit },
-        { $limit: limit },
-      ]),
+ const unansweredOnly = req.query.unanswered === "true";
 
-      Question.countDocuments(filter),
-    ]);
+const buildMatchPipeline = () => {
+  const pipeline = [{ $match: filter }];
+
+  if (unansweredOnly) {
+    pipeline.push(
+      {
+        $lookup: {
+          from: Answer.collection.name,
+          localField: "_id",
+          foreignField: "question",
+          as: "answerDocs",
+        },
+      },
+      {
+        $match: {
+          "answerDocs.0": { $exists: false },
+        },
+      },
+      {
+        $project: {
+          answerDocs: 0,
+        },
+      }
+    );
+  }
+
+  return pipeline;
+};
+
+const [questions, totalResult] = await Promise.all([
+  Question.aggregate([
+    ...buildMatchPipeline(),
+    {
+      $addFields: {
+        upvotesCount: {
+          $size: { $ifNull: ["$likes", []] },
+        },
+      },
+    },
+    {
+      $sort:
+        sortOrder === "popular"
+          ? { upvotesCount: -1, createdAt: -1 }
+          : { createdAt: -1 },
+    },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
+  ]),
+
+  Question.aggregate([
+    ...buildMatchPipeline(),
+    { $count: "total" },
+  ]),
+]);
+
+const total = totalResult[0]?.total || 0;
 
     await Question.populate(questions, {
       path: "author",

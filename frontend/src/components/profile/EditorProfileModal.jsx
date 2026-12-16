@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Camera, Globe, LockKeyhole } from "lucide-react";
 import Avatar from "../chat/components/Avatar";
 import Button from "../ui/Button";
-import Field, { Input as FieldInput } from "../ui/Field";
+import Field, { Input as FieldInput, Select, } from "../ui/Field";
 import Modal from "../ui/Modal";
 
 function compressImage(file, maxWidth, maxHeight) {
@@ -285,6 +285,39 @@ const save = async () => {
                 value={form.department}
                 onChange={update("department")}
               />
+              <Input
+  label="Academic program"
+  value={form.program}
+  onChange={update("program")}
+/>
+
+<Field label="Academic year">
+  <Select
+    value={form.academicYear ?? ""}
+    onChange={update("academicYear")}
+  >
+    <option value="">Select year</option>
+    {[1, 2, 3, 4, 5].map((year) => (
+      <option key={year} value={String(year)}>
+        Year {year}
+      </option>
+    ))}
+  </Select>
+</Field>
+
+<Field label="Current semester">
+  <Select
+    value={form.semester ?? ""}
+    onChange={update("semester")}
+  >
+    <option value="">Select semester</option>
+    {Array.from({ length: 10 }, (_, index) => (
+      <option key={index + 1} value={`S${index + 1}`}>
+        Semester {index + 1}
+      </option>
+    ))}
+  </Select>
+</Field>
 
               <Input
                 label="Location"

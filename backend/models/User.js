@@ -87,6 +87,12 @@ const UserSchema = new mongoose.Schema({
     default: "",
     trim: true,
   },
+  program: {
+  type: String,
+  default: "",
+  trim: true,
+  maxlength: 150,
+},
 
   location: {
     type: String,
@@ -110,6 +116,28 @@ const UserSchema = new mongoose.Schema({
     min: 1,
     max: 5,
   },
+  semester: {
+  type: String,
+  default: "",
+  trim: true,
+  maxlength: 20,
+},
+
+selectedModules: {
+  type: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Module",
+    },
+  ],
+  default: [],
+  validate: {
+    validator: (modules) =>
+      modules.length <= 30 &&
+      new Set(modules.map(String)).size === modules.length,
+    message: "You can select up to 30 unique modules",
+  },
+},
 
   // Presence
   isOnline: {
@@ -137,6 +165,7 @@ passwordResetExpires: {
   select: false,
 },
 });
+UserSchema.index({ selectedModules: 1 });
 
 export default mongoose.models.User ||
   mongoose.model("User", UserSchema);

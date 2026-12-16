@@ -54,6 +54,7 @@ export async function getResources(req, res) {
       type,
       module,
       moduleId,
+      moduleIds,
       university,
       faculty,
       department,
@@ -67,15 +68,34 @@ export async function getResources(req, res) {
       Math.max(1, Number.parseInt(req.query.limit, 10) || 12),
     );
     const filter = {};
-    if (moduleId) {
-  if (!mongoose.isValidObjectId(moduleId)) {
-    return res.status(400).json({
-      message: "Invalid module ID",
-    });
-  }
+    const requestedModuleIds = moduleIds
+      ? String(moduleIds)
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean)
+      : [];
 
-  filter.moduleId = moduleId;
-}
+    if (requestedModuleIds.length > 0) {
+      if (
+        moduleId ||
+        requestedModuleIds.length > 30 ||
+        requestedModuleIds.some((id) => !mongoose.isValidObjectId(id))
+      ) {
+        return res.status(400).json({
+          message: "Invalid module IDs",
+        });
+      }
+
+      filter.moduleId = { $in: requestedModuleIds };
+    } else if (moduleId) {
+      if (!mongoose.isValidObjectId(moduleId)) {
+        return res.status(400).json({
+          message: "Invalid module ID",
+        });
+      }
+
+      filter.moduleId = moduleId;
+    }
 
     if (type) {
       const normalizedType = String(type).trim().toLowerCase();

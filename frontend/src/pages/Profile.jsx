@@ -13,6 +13,7 @@ import api from "../api/api";
 import toast from "react-hot-toast";
 import { getSocket } from "../components/chat/services/socket.js";
 import Avatar from "../components/chat/components/Avatar.jsx";
+import AcademicModules from "../components/profile/AcademicModules";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
@@ -312,9 +313,11 @@ export default function Profile() {
         "university",
         "faculty",
         "department",
+        "program",
         "location",
         "website",
         "academicYear",
+        "semester",
         "avatar",
         "coverImage",
         "profileVisibility",
@@ -352,6 +355,16 @@ export default function Profile() {
       return false;
     }
   };
+  const handleSelectedModulesChange = (selectedModules) => {
+  setProfile((current) => ({
+    ...current,
+    selectedModules,
+  }));
+
+  setShellUser((current) =>
+    current ? { ...current, selectedModules } : current
+  );
+};
 
   const handleRemoveFollower = async (personId) => {
     if (!isOwnProfile || removingFollowerId) return;
@@ -418,6 +431,13 @@ export default function Profile() {
         onShowFollowers={() => setFollowListType("followers")}
         onShowFollowing={() => setFollowListType("following")}
       />
+      {isOwnProfile && !profile.privacyRestricted && (
+  <AcademicModules
+    profile={profile}
+    onChange={handleSelectedModulesChange}
+    onEdit={() => setModalOpen(true)}
+  />
+)}
 
       {profile.privacyRestricted && (
         <EmptyState

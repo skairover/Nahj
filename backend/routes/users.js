@@ -3,10 +3,13 @@ import express from "express";
 import auth from "../middleware/auth.js";
 
 import {
+
   searchUsers,
   getMyProfile,
   updateMyProfile,
   getUserProfile,
+  addMyModule,
+  removeMyModule,
 } from "../controllers/userController.js";
 
 import {
@@ -28,6 +31,10 @@ router.get("/search", auth, searchUsers);
 // Current user
 router.get("/me", auth, getMyProfile);
 router.patch("/me", auth, updateMyProfile);
+
+// Selected academic modules
+router.post("/me/modules/:moduleId", auth, addMyModule);
+router.delete("/me/modules/:moduleId", auth, removeMyModule);
 
 // Follow requests
 router.get("/follow-requests/incoming", auth, getIncomingFollowRequests);
