@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BookOpen,
@@ -168,6 +168,36 @@ const handleToggleModule = async (module) => {
 };
   const [modules, setModules] = useState([]);
   const [filters, setFilters] = useState(initialFilters);
+
+  const profilePrefillApplied = useRef(false);
+
+useEffect(() => {
+  if (!user || profilePrefillApplied.current) return;
+
+  profilePrefillApplied.current = true;
+
+  const university = user.university || "";
+  const faculty = university ? user.faculty || "" : "";
+  const department = faculty ? user.department || "" : "";
+  const program = department ? user.program || "" : "";
+
+  const academicYear =
+    program && user.academicYear
+      ? String(user.academicYear)
+      : "";
+
+  const semester = academicYear ? user.semester || "" : "";
+
+  setFilters((current) => ({
+    ...current,
+    university,
+    faculty,
+    department,
+    program,
+    academicYear,
+    semester,
+  }));
+}, [user]);
 
   const [options, setOptions] = useState({
     university: [],
