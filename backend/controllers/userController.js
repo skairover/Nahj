@@ -384,12 +384,6 @@ export async function addMyModule(req, res) {
       });
     }
 
-    if (!moduleMatchesProfile(academicModule, user)) {
-      return res.status(409).json({
-        message:
-          "This module does not match your academic profile. Update your profile first.",
-      });
-    }
 
     const updatedUser = await User.findByIdAndUpdate(
       user._id,

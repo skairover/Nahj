@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -38,13 +37,7 @@ const hierarchy = [
   "semester",
 ];
 
-function ModuleItem({
-  module,
-  isSelected,
-  isUpdating,
-  isDisabled,
-  onToggle,
-}) {
+function ModuleItem({ module, isSelected, isUpdating, isDisabled, onToggle }) {
   const academicDetails = [
     `Year ${module.academicYear}`,
     module.semester,
@@ -116,11 +109,7 @@ function ModuleItem({
             : "border-brand text-brand-strong hover:bg-raised"
         }`}
       >
-        {isUpdating
-          ? "Saving..."
-          : isSelected
-            ? "Remove"
-            : "Add to my modules"}
+        {isUpdating ? "Saving..." : isSelected ? "Remove" : "Add to my modules"}
       </button>
     </li>
   );
@@ -129,75 +118,73 @@ function ModuleItem({
 export default function ModulesPage() {
   const { user, setUser } = useCurrentUser();
 
-const [updatingModuleId, setUpdatingModuleId] = useState("");
+  const [updatingModuleId, setUpdatingModuleId] = useState("");
 
-const selectedModuleIds = new Set(
-  (user?.selectedModules || []).map((module) =>
-    String(module?._id || module)
-  )
-);
+  const selectedModuleIds = new Set(
+    (user?.selectedModules || []).map((module) =>
+      String(module?._id || module),
+    ),
+  );
 
-const handleToggleModule = async (module) => {
-  const moduleId = String(module._id);
-  const isSelected = selectedModuleIds.has(moduleId);
+  const handleToggleModule = async (module) => {
+    const moduleId = String(module._id);
+    const isSelected = selectedModuleIds.has(moduleId);
 
-  setUpdatingModuleId(moduleId);
+    setUpdatingModuleId(moduleId);
 
-  try {
-    const { data } = isSelected
-      ? await api.delete(`/api/users/me/modules/${moduleId}`)
-      : await api.post(`/api/users/me/modules/${moduleId}`);
+    try {
+      const { data } = isSelected
+        ? await api.delete(`/api/users/me/modules/${moduleId}`)
+        : await api.post(`/api/users/me/modules/${moduleId}`);
 
-    setUser((currentUser) =>
-      currentUser
-        ? {
-            ...currentUser,
-            selectedModules: data.selectedModules || [],
-          }
-        : currentUser
-    );
+      setUser((currentUser) =>
+        currentUser
+          ? {
+              ...currentUser,
+              selectedModules: data.selectedModules || [],
+            }
+          : currentUser,
+      );
 
-    toast.success(data.message);
-  } catch (error) {
-    toast.error(
-      error.response?.data?.message || "Could not update your modules."
-    );
-  } finally {
-    setUpdatingModuleId("");
-  }
-};
+      toast.success(data.message);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Could not update your modules.",
+      );
+    } finally {
+      setUpdatingModuleId("");
+    }
+  };
   const [modules, setModules] = useState([]);
   const [filters, setFilters] = useState(initialFilters);
 
   const profilePrefillApplied = useRef(false);
 
-useEffect(() => {
-  if (!user || profilePrefillApplied.current) return;
+  useEffect(() => {
+    if (!user || profilePrefillApplied.current) return;
 
-  profilePrefillApplied.current = true;
+    profilePrefillApplied.current = true;
 
-  const university = user.university || "";
-  const faculty = university ? user.faculty || "" : "";
-  const department = faculty ? user.department || "" : "";
-  const program = department ? user.program || "" : "";
+    const university = user.university || "";
+    const faculty = university ? user.faculty || "" : "";
+    const department = faculty ? user.department || "" : "";
+    const program = department ? user.program || "" : "";
 
-  const academicYear =
-    program && user.academicYear
-      ? String(user.academicYear)
-      : "";
+    const academicYear =
+      program && user.academicYear ? String(user.academicYear) : "";
 
-  const semester = academicYear ? user.semester || "" : "";
+    const semester = academicYear ? user.semester || "" : "";
 
-  setFilters((current) => ({
-    ...current,
-    university,
-    faculty,
-    department,
-    program,
-    academicYear,
-    semester,
-  }));
-}, [user]);
+    setFilters((current) => ({
+      ...current,
+      university,
+      faculty,
+      department,
+      program,
+      academicYear,
+      semester,
+    }));
+  }, [user]);
 
   const [options, setOptions] = useState({
     university: [],
@@ -336,11 +323,7 @@ useEffect(() => {
       semester: [],
     }));
 
-    if (
-      !filters.university ||
-      !filters.faculty ||
-      !filters.department
-    ) {
+    if (!filters.university || !filters.faculty || !filters.department) {
       return undefined;
     }
 
@@ -364,11 +347,7 @@ useEffect(() => {
     return () => {
       cancelled = true;
     };
-  }, [
-    filters.university,
-    filters.faculty,
-    filters.department,
-  ]);
+  }, [filters.university, filters.faculty, filters.department]);
 
   // Load academic years belonging to the selected program.
   useEffect(() => {
@@ -421,11 +400,7 @@ useEffect(() => {
       semester: [],
     }));
 
-    if (
-      !filters.department ||
-      !filters.program ||
-      !filters.academicYear
-    ) {
+    if (!filters.department || !filters.program || !filters.academicYear) {
       return undefined;
     }
 
@@ -463,56 +438,56 @@ useEffect(() => {
   useEffect(() => {
     let cancelled = false;
 
-    const timer = window.setTimeout(async () => {
-      setIsLoading(true);
-      setErrorMessage("");
+    const timer = window.setTimeout(
+      async () => {
+        setIsLoading(true);
+        setErrorMessage("");
 
-      try {
-        const params = {
-          page: 1,
-          limit: 20,
-        };
-
-        Object.entries(filters).forEach(([key, value]) => {
-          if (value.trim()) {
-            params[key] = value.trim();
-          }
-        });
-
-        const { data } = await api.get("/api/modules", {
-          params,
-        });
-
-        if (cancelled) return;
-
-        setModules(data.modules || []);
-        setPagination(
-          data.pagination || {
+        try {
+          const params = {
             page: 1,
-            pages: 1,
-            total: 0,
+            limit: 20,
+          };
+
+          Object.entries(filters).forEach(([key, value]) => {
+            if (value.trim()) {
+              params[key] = value.trim();
+            }
+          });
+
+          const { data } = await api.get("/api/modules", {
+            params,
+          });
+
+          if (cancelled) return;
+
+          setModules(data.modules || []);
+          setPagination(
+            data.pagination || {
+              page: 1,
+              pages: 1,
+              total: 0,
+            },
+          );
+        } catch (error) {
+          if (cancelled) return;
+
+          console.error("Load modules error:", error.response?.data || error);
+
+          setErrorMessage(
+            error.response?.data?.message ||
+              "Unable to load modules. Please try again.",
+          );
+
+          setModules([]);
+        } finally {
+          if (!cancelled) {
+            setIsLoading(false);
           }
-        );
-      } catch (error) {
-        if (cancelled) return;
-
-        console.error(
-          "Load modules error:",
-          error.response?.data || error
-        );
-
-        setErrorMessage(
-          error.response?.data?.message ||
-            "Unable to load modules. Please try again."
-        );
-
-        setModules([]);
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
         }
-      }
-    }, filters.q.trim() ? 300 : 0);
+      },
+      filters.q.trim() ? 300 : 0,
+    );
 
     return () => {
       cancelled = true;
@@ -566,32 +541,21 @@ useEffect(() => {
         params,
       });
 
-      setModules((current) => [
-        ...current,
-        ...(data.modules || []),
-      ]);
+      setModules((current) => [...current, ...(data.modules || [])]);
 
       setPagination(data.pagination || pagination);
     } catch (error) {
-      console.error(
-        "Load more modules error:",
-        error.response?.data || error
-      );
+      console.error("Load more modules error:", error.response?.data || error);
     } finally {
       setIsLoadingMore(false);
     }
   };
 
   const hasFilters = Object.entries(filters).some(
-    ([key, value]) => key !== "q" && value !== ""
+    ([key, value]) => key !== "q" && value !== "",
   );
 
-  const renderSelect = (
-    field,
-    label,
-    disabled,
-    placeholder
-  ) => (
+  const renderSelect = (field, label, disabled, placeholder) => (
     <Select
       value={filters[field]}
       disabled={disabled}
@@ -634,46 +598,41 @@ useEffect(() => {
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {renderSelect(
-            "university",
-            "University",
-            false,
-            "Select university"
-          )}
+          {renderSelect("university", "University", false, "Select university")}
 
           {renderSelect(
             "faculty",
             "Faculty",
             !filters.university,
-            "Select faculty"
+            "Select faculty",
           )}
 
           {renderSelect(
             "department",
             "Department",
             !filters.faculty,
-            "Select department"
+            "Select department",
           )}
 
           {renderSelect(
             "program",
             "Academic program",
             !filters.department,
-            "Select program"
+            "Select program",
           )}
 
           {renderSelect(
             "academicYear",
             "Academic year",
             !filters.program,
-            "Select academic year"
+            "Select academic year",
           )}
 
           {renderSelect(
             "semester",
             "Semester",
             !filters.academicYear,
-            "Select semester"
+            "Select semester",
           )}
         </div>
 
@@ -700,9 +659,7 @@ useEffect(() => {
         </p>
       </div>
 
-      {isLoading && modules.length === 0 && (
-        <SkeletonRows count={5} />
-      )}
+      {isLoading && modules.length === 0 && <SkeletonRows count={5} />}
 
       {!isLoading && errorMessage && (
         <EmptyState
@@ -711,9 +668,7 @@ useEffect(() => {
           title="Modules didn't load"
           description={errorMessage}
           action={
-            <Button
-              onClick={() => setReloadKey((current) => current + 1)}
-            >
+            <Button onClick={() => setReloadKey((current) => current + 1)}>
               Try again
             </Button>
           }
@@ -726,10 +681,7 @@ useEffect(() => {
           title="No matching modules"
           description="Try another search or academic selection."
           action={
-            <Button
-              variant="secondary"
-              onClick={clearFilters}
-            >
+            <Button variant="secondary" onClick={clearFilters}>
               Clear filters
             </Button>
           }
@@ -738,16 +690,16 @@ useEffect(() => {
 
       {modules.length > 0 && (
         <ul className="divide-y divide-line border-y border-line">
-{modules.map((module) => (
-  <ModuleItem
-    key={module._id}
-    module={module}
-    isSelected={selectedModuleIds.has(String(module._id))}
-    isUpdating={updatingModuleId === String(module._id)}
-    isDisabled={Boolean(updatingModuleId)}
-    onToggle={handleToggleModule}
-  />
-))}
+          {modules.map((module) => (
+            <ModuleItem
+              key={module._id}
+              module={module}
+              isSelected={selectedModuleIds.has(String(module._id))}
+              isUpdating={updatingModuleId === String(module._id)}
+              isDisabled={Boolean(updatingModuleId)}
+              onToggle={handleToggleModule}
+            />
+          ))}
         </ul>
       )}
 
