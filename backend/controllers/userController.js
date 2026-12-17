@@ -15,35 +15,6 @@ function normalizeAcademicValue(value) {
     .toLowerCase();
 }
 
-function moduleMatchesProfile(module, user) {
-  const fields = [
-    "university",
-    "faculty",
-    "department",
-    "program",
-    "semester",
-  ];
-
-  for (const field of fields) {
-    if (
-      user[field] &&
-      normalizeAcademicValue(user[field]) !==
-        normalizeAcademicValue(module[field])
-    ) {
-      return false;
-    }
-  }
-
-  if (
-    user.academicYear &&
-    user.academicYear !== module.academicYear
-  ) {
-    return false;
-  }
-
-  return true;
-}
-
 async function addFollowInfo(user, targetId, viewerId) {
   const isOwnProfile = String(targetId) === String(viewerId);
 

@@ -6,6 +6,8 @@ import {
   MessageCircleQuestion,
   Search,
   TriangleAlert,
+  ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import api from "../api/api";
@@ -157,6 +159,7 @@ export default function ModulesPage() {
   };
   const [modules, setModules] = useState([]);
   const [filters, setFilters] = useState(initialFilters);
+  const [showAcademicFilters, setShowAcademicFilters] = useState(false);
 
   const profilePrefillApplied = useRef(false);
 
@@ -554,22 +557,34 @@ export default function ModulesPage() {
   const hasFilters = Object.entries(filters).some(
     ([key, value]) => key !== "q" && value !== "",
   );
+  const academicScope = [
+    filters.university,
+    filters.faculty,
+    filters.department,
+    filters.program,
+    filters.academicYear ? `Year ${filters.academicYear}` : "",
+    filters.semester ? `Semester ${filters.semester}` : "",
+  ].filter(Boolean);
 
   const renderSelect = (field, label, disabled, placeholder) => (
-    <Select
-      value={filters[field]}
-      disabled={disabled}
-      onChange={(event) => updateFilter(field, event.target.value)}
-      aria-label={label}
-    >
-      <option value="">{placeholder}</option>
+    <label className="block min-w-0">
+      <span className="mb-2 block text-xs font-medium text-ink-2">{label}</span>
 
-      {(options[field] || []).map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </Select>
+      <Select
+        value={filters[field]}
+        disabled={disabled}
+        onChange={(event) => updateFilter(field, event.target.value)}
+        aria-label={label}
+      >
+        <option value="">{placeholder}</option>
+
+        {(options[field] || []).map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </Select>
+    </label>
   );
 
   return (
@@ -579,74 +594,162 @@ export default function ModulesPage() {
         description="Find your academic modules and explore shared study material and discussions."
       />
 
-      <div className="mt-5 space-y-4">
-        <div className="relative">
-          <Search
-            size={17}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
-            aria-hidden="true"
-          />
+      <div className="mt-8 mb-7 space-y-6">
+        {/* Module search */}
+        <div className="max-w-3xl">
+          <label
+            htmlFor="module-search"
+            className="mb-2 block text-sm font-semibold text-ink"
+          >
+            Search modules
+          </label>
 
-          <Input
-            type="search"
-            value={filters.q}
-            onChange={(event) => updateFilter("q", event.target.value)}
-            placeholder="Search modules by name or code"
-            aria-label="Search modules"
-            className="pl-10"
-          />
-        </div>
+          <div className="relative">
+            <Search
+              size={18}
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-3"
+              aria-hidden="true"
+            />
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {renderSelect("university", "University", false, "Select university")}
-
-          {renderSelect(
-            "faculty",
-            "Faculty",
-            !filters.university,
-            "Select faculty",
-          )}
-
-          {renderSelect(
-            "department",
-            "Department",
-            !filters.faculty,
-            "Select department",
-          )}
-
-          {renderSelect(
-            "program",
-            "Academic program",
-            !filters.department,
-            "Select program",
-          )}
-
-          {renderSelect(
-            "academicYear",
-            "Academic year",
-            !filters.program,
-            "Select academic year",
-          )}
-
-          {renderSelect(
-            "semester",
-            "Semester",
-            !filters.academicYear,
-            "Select semester",
-          )}
-        </div>
-
-        {hasFilters && (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-xs font-medium text-brand-strong hover:underline"
-            >
-              Clear academic filters
-            </button>
+            <Input
+              id="module-search"
+              type="search"
+              value={filters.q}
+              onChange={(event) => updateFilter("q", event.target.value)}
+              placeholder="Search by module name or code"
+              aria-label="Search modules"
+              className="pl-11"
+            />
           </div>
-        )}
+        </div>
+
+        {/* Academic scope */}
+        <div className="border-y border-line py-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-ink-3">
+                Academic scope
+              </p>
+
+              <p className="mt-1 text-sm text-ink-2">
+                {academicScope.length > 0
+                  ? academicScope.join(" · ")
+                  : "All universities and academic programs"}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-4">
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-medium text-ink-3 transition-colors hover:text-ink"
+                >
+                  Clear filters
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowAcademicFilters((current) => !current)}
+                aria-expanded={showAcademicFilters}
+                aria-controls="module-academic-filters"
+                className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong transition-colors hover:text-ink"
+              >
+                <SlidersHorizontal size={16} />
+
+                {showAcademicFilters ? "Hide filters" : "Refine results"}
+
+                <ChevronDown
+                  size={15}
+                  className={`transition-transform duration-200 ${
+                    showAcademicFilters ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Expandable academic filters */}
+          {showAcademicFilters && (
+            <div
+              id="module-academic-filters"
+              className="mt-5 border-t border-line pt-5"
+            >
+              <div className="grid gap-8 lg:grid-cols-2">
+                {/* Institution */}
+                <section className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">
+                      Institution
+                    </h3>
+                    <p className="mt-1 text-xs text-ink-3">
+                      Choose your university and academic department.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {renderSelect(
+                      "university",
+                      "University",
+                      false,
+                      "All universities",
+                    )}
+
+                    {renderSelect(
+                      "faculty",
+                      "Faculty",
+                      !filters.university,
+                      "All faculties",
+                    )}
+
+                    {renderSelect(
+                      "department",
+                      "Department",
+                      !filters.faculty,
+                      "All departments",
+                    )}
+                  </div>
+                </section>
+
+                {/* Study details */}
+                <section className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">
+                      Study details
+                    </h3>
+                    <p className="mt-1 text-xs text-ink-3">
+                      Narrow your search by program and study year.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {renderSelect(
+                      "program",
+                      "Program",
+                      !filters.department,
+                      "All programs",
+                    )}
+
+                    {renderSelect(
+                      "academicYear",
+                      "Academic year",
+                      !filters.program,
+                      "All years",
+                    )}
+
+                    {renderSelect(
+                      "semester",
+                      "Semester",
+                      !filters.academicYear,
+                      "All semesters",
+                    )}
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="mt-6 flex items-center justify-between border-b border-line pb-3">
