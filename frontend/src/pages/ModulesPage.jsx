@@ -16,6 +16,8 @@ import Button from "../components/ui/Button";
 import EmptyState from "../components/ui/EmptyState";
 import { Input, Select } from "../components/ui/Field";
 import { SkeletonRows } from "../components/ui/Loading";
+import toast from "react-hot-toast";
+import { useCurrentUser } from "../context/CurrentUserContext";
 
 const initialFilters = {
   q: "",
@@ -36,7 +38,13 @@ const hierarchy = [
   "semester",
 ];
 
-function ModuleItem({ module }) {
+function ModuleItem({
+  module,
+  isSelected,
+  isUpdating,
+  isDisabled,
+  onToggle,
+}) {
   const academicDetails = [
     `Year ${module.academicYear}`,
     module.semester,
@@ -50,10 +58,10 @@ function ModuleItem({ module }) {
   ].filter(Boolean);
 
   return (
-    <li>
+    <li className="flex flex-col gap-3 px-4 py-5 transition-colors hover:bg-raised/40 sm:flex-row sm:items-center">
       <Link
         to={`/modules/${module._id}`}
-        className="group block px-4 py-5 transition-colors hover:bg-raised/40"
+        className="group block min-w-0 flex-1"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -91,11 +99,73 @@ function ModuleItem({ module }) {
           </div>
         </div>
       </Link>
+
+      <button
+        type="button"
+        disabled={isDisabled}
+        onClick={() => onToggle(module)}
+        aria-pressed={isSelected}
+        aria-label={
+          isSelected
+            ? `Remove ${module.name} from my modules`
+            : `Add ${module.name} to my modules`
+        }
+        className={`shrink-0 self-start rounded-md border px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:self-center ${
+          isSelected
+            ? "border-line bg-raised text-ink-2"
+            : "border-brand text-brand-strong hover:bg-raised"
+        }`}
+      >
+        {isUpdating
+          ? "Saving..."
+          : isSelected
+            ? "Remove"
+            : "Add to my modules"}
+      </button>
     </li>
   );
 }
 
 export default function ModulesPage() {
+  const { user, setUser } = useCurrentUser();
+
+const [updatingModuleId, setUpdatingModuleId] = useState("");
+
+const selectedModuleIds = new Set(
+  (user?.selectedModules || []).map((module) =>
+    String(module?._id || module)
+  )
+);
+
+const handleToggleModule = async (module) => {
+  const moduleId = String(module._id);
+  const isSelected = selectedModuleIds.has(moduleId);
+
+  setUpdatingModuleId(moduleId);
+
+  try {
+    const { data } = isSelected
+      ? await api.delete(`/api/users/me/modules/${moduleId}`)
+      : await api.post(`/api/users/me/modules/${moduleId}`);
+
+    setUser((currentUser) =>
+      currentUser
+        ? {
+            ...currentUser,
+            selectedModules: data.selectedModules || [],
+          }
+        : currentUser
+    );
+
+    toast.success(data.message);
+  } catch (error) {
+    toast.error(
+      error.response?.data?.message || "Could not update your modules."
+    );
+  } finally {
+    setUpdatingModuleId("");
+  }
+};
   const [modules, setModules] = useState([]);
   const [filters, setFilters] = useState(initialFilters);
 
@@ -638,9 +708,16 @@ export default function ModulesPage() {
 
       {modules.length > 0 && (
         <ul className="divide-y divide-line border-y border-line">
-          {modules.map((module) => (
-            <ModuleItem key={module._id} module={module} />
-          ))}
+{modules.map((module) => (
+  <ModuleItem
+    key={module._id}
+    module={module}
+    isSelected={selectedModuleIds.has(String(module._id))}
+    isUpdating={updatingModuleId === String(module._id)}
+    isDisabled={Boolean(updatingModuleId)}
+    onToggle={handleToggleModule}
+  />
+))}
         </ul>
       )}
 
