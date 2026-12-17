@@ -14,6 +14,7 @@ import QuestionCard from "../components/questions/QuestionCard";
 import ResourceCard from "../components/resources/ResourceCard";
 import FeedControls from "../components/FeedControls";
 import HomeAside from "../components/HomeAside";
+import { Link } from "react-router-dom";
 
 const PAGE_SIZE = 12;
 
@@ -84,6 +85,7 @@ export default function HomePage() {
   const [partialError, setPartialError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [kind, setKind] = useState("all");
+  const [showAllFeed, setShowAllFeed] = useState(false);
 
   const [feedFilters, setFeedFilters] = useState(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
@@ -98,10 +100,10 @@ export default function HomePage() {
 
 const selectedModuleParams = useMemo(
   () =>
-    !appliedFilters.module && selectedModuleIds.length > 0
+    !showAllFeed && !appliedFilters.module && selectedModuleIds.length > 0
       ? { moduleIds: selectedModuleIds.join(",") }
       : {},
-  [appliedFilters.module, selectedModuleIds],
+  [appliedFilters.module, selectedModuleIds, showAllFeed],
 );
 
   const handleFeedFilterChange = (key, value) => {
@@ -287,6 +289,62 @@ const base = {
         title={greeting(user?.name)}
         description="What students across Nahj have asked and shared lately."
       />
+      {selectedModuleIds.length > 0 ? (
+  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <div
+      role="group"
+      aria-label="Feed scope"
+      className="inline-flex items-center rounded-lg border border-line p-1"
+    >
+      <button
+        type="button"
+        onClick={() => setShowAllFeed(false)}
+        aria-pressed={!showAllFeed}
+        className={cx(
+          "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+          !showAllFeed
+            ? "bg-raised text-ink"
+            : "text-ink-3 hover:text-ink"
+        )}
+      >
+        My modules
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setShowAllFeed(true)}
+        aria-pressed={showAllFeed}
+        className={cx(
+          "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+          showAllFeed
+            ? "bg-raised text-ink"
+            : "text-ink-3 hover:text-ink"
+        )}
+      >
+        All Nahj
+      </button>
+    </div>
+
+    <span className="text-xs text-ink-3">
+      {showAllFeed
+        ? "Exploring the wider student community"
+        : `${selectedModuleIds.length} selected modules`}
+    </span>
+  </div>
+) : (
+  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <p className="text-sm text-ink-3">
+      Explore academic modules to personalize your homepage.
+    </p>
+
+    <Link
+      to="/modules"
+      className="text-sm font-medium text-brand-strong hover:underline"
+    >
+      Explore modules
+    </Link>
+  </div>
+)}
 
       <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0">
