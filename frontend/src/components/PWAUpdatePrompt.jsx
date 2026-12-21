@@ -1,16 +1,60 @@
 
+import { useEffect, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
 export default function PWAUpdatePrompt() {
+  const [registration, setRegistration] = useState(null);
+
   const {
     offlineReady: [offlineReady, setOfflineReady],
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
+    onRegisteredSW(_swUrl, swRegistration) {
+      if (swRegistration) {
+        setRegistration(swRegistration);
+      }
+    },
+
     onRegisterError(error) {
       console.error("[Nahj] Service worker registration failed:", error);
     },
   });
+
+  useEffect(() => {
+    if (!registration) return;
+
+    const checkForUpdates = () => {
+      if (!navigator.onLine || document.visibilityState !== "visible") {
+        return;
+      }
+
+      registration.update().catch((error) => {
+        console.warn("[Nahj] Update check failed:", error);
+      });
+    };
+
+    // Check immediately after registration.
+    checkForUpdates();
+
+    // Check periodically while the app is open.
+    const intervalId = window.setInterval(
+      checkForUpdates,
+      5 * 60 * 1000
+    );
+
+    // Check when the student returns to the app.
+    document.addEventListener("visibilitychange", checkForUpdates);
+
+    // Check when internet connectivity returns.
+    window.addEventListener("online", checkForUpdates);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", checkForUpdates);
+      window.removeEventListener("online", checkForUpdates);
+    };
+  }, [registration]);
 
   const close = () => {
     setOfflineReady(false);
