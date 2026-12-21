@@ -332,28 +332,27 @@ export default function ModulePage() {
       <PageHeader
         title={module.name}
         description={academicDetails.join(" · ")}
-        actions={
-          <div className="flex w-full flex-col items-stretch gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setIsQuestionOpen(true)}
-              className="w-full justify-center"
-            >
-              <Plus size={16} />
-              Ask question
-            </Button>
-
-            <Button
-              variant="primary"
-              onClick={() => setIsUploadOpen(true)}
-              className="w-full justify-center"
-            >
-              <FilePlus2 size={16} />
-              Upload resource
-            </Button>
-          </div>
-        }
       />
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:max-w-md">
+        <Button
+          variant="secondary"
+          onClick={() => setIsQuestionOpen(true)}
+          className="w-full justify-center"
+        >
+          <Plus size={16} />
+          Ask question
+        </Button>
+
+        <Button
+          variant="primary"
+          onClick={() => setIsUploadOpen(true)}
+          className="w-full justify-center"
+        >
+          <FilePlus2 size={16} />
+          Upload resource
+        </Button>
+      </div>
 
       <div
         role="tablist"
