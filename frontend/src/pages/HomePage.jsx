@@ -55,15 +55,26 @@ function mergeFeedItems(currentItems, incomingItems) {
   );
 }
 
-const emptyFilters = { q: "", university: "", faculty: "", semester: "", module: "" };
+const emptyFilters = {
+  q: "",
+  university: "",
+  faculty: "",
+  semester: "",
+  module: "",
+};
 
 const toParams = (filters) =>
-  Object.fromEntries(Object.entries(filters).filter(([, value]) => String(value).trim()));
+  Object.fromEntries(
+    Object.entries(filters).filter(([, value]) => String(value).trim()),
+  );
 
 function greeting(name) {
   const hour = new Date().getHours();
-  const part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const first = String(name || "").trim().split(/\s+/)[0];
+  const part =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const first = String(name || "")
+    .trim()
+    .split(/\s+/)[0];
   return first ? `${part}, ${first}` : part;
 }
 
@@ -89,22 +100,22 @@ export default function HomePage() {
 
   const [feedFilters, setFeedFilters] = useState(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
- 
-  const selectedModuleIds = useMemo(
-  () =>
-    (user?.selectedModules || [])
-      .map((module) => module?._id)
-      .filter(Boolean),
-  [user?.selectedModules],
-);
 
-const selectedModuleParams = useMemo(
-  () =>
-    !showAllFeed && !appliedFilters.module && selectedModuleIds.length > 0
-      ? { moduleIds: selectedModuleIds.join(",") }
-      : {},
-  [appliedFilters.module, selectedModuleIds, showAllFeed],
-);
+  const selectedModuleIds = useMemo(
+    () =>
+      (user?.selectedModules || [])
+        .map((module) => module?._id)
+        .filter(Boolean),
+    [user?.selectedModules],
+  );
+
+  const selectedModuleParams = useMemo(
+    () =>
+      !showAllFeed && !appliedFilters.module && selectedModuleIds.length > 0
+        ? { moduleIds: selectedModuleIds.join(",") }
+        : {},
+    [appliedFilters.module, selectedModuleIds, showAllFeed],
+  );
 
   const handleFeedFilterChange = (key, value) => {
     setFeedFilters((current) => ({ ...current, [key]: value }));
@@ -130,13 +141,13 @@ const selectedModuleParams = useMemo(
       setErrorMessage("");
       setPartialError("");
 
-const params = {
-  ...toParams(appliedFilters),
-  ...selectedModuleParams,
-  page: 1,
-  limit: PAGE_SIZE,
-  sort: "newest",
-};
+      const params = {
+        ...toParams(appliedFilters),
+        ...selectedModuleParams,
+        page: 1,
+        limit: PAGE_SIZE,
+        sort: "newest",
+      };
       const [questionsResult, resourcesResult] = await Promise.allSettled([
         api.get("/api/questions", { params }),
         api.get("/api/resources", { params }),
@@ -147,8 +158,12 @@ const params = {
       const questionsSucceeded = questionsResult.status === "fulfilled";
       const resourcesSucceeded = resourcesResult.status === "fulfilled";
 
-      const questions = questionsSucceeded ? questionsResult.value.data.questions || [] : [];
-      const resources = resourcesSucceeded ? resourcesResult.value.data.resources || [] : [];
+      const questions = questionsSucceeded
+        ? questionsResult.value.data.questions || []
+        : [];
+      const resources = resourcesSucceeded
+        ? resourcesResult.value.data.resources || []
+        : [];
 
       if (questionsSucceeded || resourcesSucceeded) {
         setFeedItems(toFeedItems(questions, resources));
@@ -200,21 +215,30 @@ const params = {
 
     setIsLoadingMore(true);
 
-const base = {
-  ...toParams(appliedFilters),
-  ...selectedModuleParams,
-  limit: PAGE_SIZE,
-  sort: "newest",
-};    const requests = [];
+    const base = {
+      ...toParams(appliedFilters),
+      ...selectedModuleParams,
+      limit: PAGE_SIZE,
+      sort: "newest",
+    };
+    const requests = [];
     const kinds = [];
 
     if (pagination.questions.page < pagination.questions.pages) {
-      requests.push(api.get("/api/questions", { params: { ...base, page: pagination.questions.page + 1 } }));
+      requests.push(
+        api.get("/api/questions", {
+          params: { ...base, page: pagination.questions.page + 1 },
+        }),
+      );
       kinds.push("questions");
     }
 
     if (pagination.resources.page < pagination.resources.pages) {
-      requests.push(api.get("/api/resources", { params: { ...base, page: pagination.resources.page + 1 } }));
+      requests.push(
+        api.get("/api/resources", {
+          params: { ...base, page: pagination.resources.page + 1 },
+        }),
+      );
       kinds.push("resources");
     }
 
@@ -232,10 +256,12 @@ const base = {
       }
       if (kinds[index] === "questions") {
         incomingQuestions = result.value.data.questions || [];
-        questionsPagination = result.value.data.pagination || questionsPagination;
+        questionsPagination =
+          result.value.data.pagination || questionsPagination;
       } else {
         incomingResources = result.value.data.resources || [];
-        resourcesPagination = result.value.data.pagination || resourcesPagination;
+        resourcesPagination =
+          result.value.data.pagination || resourcesPagination;
       }
     });
 
@@ -245,20 +271,23 @@ const base = {
       setFeedItems((current) => mergeFeedItems(current, incomingItems));
     }
 
-    setPagination({ questions: questionsPagination, resources: resourcesPagination });
+    setPagination({
+      questions: questionsPagination,
+      resources: resourcesPagination,
+    });
 
     if (failed) {
       toast.error("Some feed items could not be loaded. Please try again.");
     }
 
     setIsLoadingMore(false);
-}, [
-  appliedFilters,
-  selectedModuleParams,
-  hasMore,
-  isLoadingMore,
-  pagination,
-]);
+  }, [
+    appliedFilters,
+    selectedModuleParams,
+    hasMore,
+    isLoadingMore,
+    pagination,
+  ]);
   const handleQuestionUpdated = (updatedQuestion) => {
     setFeedItems((current) =>
       mergeFeedItems(current, [
@@ -273,7 +302,9 @@ const base = {
   };
 
   const handleQuestionDeleted = (questionId) => {
-    setFeedItems((current) => current.filter((item) => item.id !== `question-${questionId}`));
+    setFeedItems((current) =>
+      current.filter((item) => item.id !== `question-${questionId}`),
+    );
   };
 
   const retryLoading = () => {
@@ -281,7 +312,8 @@ const base = {
     setReloadKey((current) => current + 1);
   };
 
-  const visibleItems = kind === "all" ? feedItems : feedItems.filter((item) => item.kind === kind);
+  const visibleItems =
+    kind === "all" ? feedItems : feedItems.filter((item) => item.kind === kind);
 
   return (
     <PageContainer width="wide">
@@ -289,62 +321,6 @@ const base = {
         title={greeting(user?.name)}
         description="What students across Nahj have asked and shared lately."
       />
-      {selectedModuleIds.length > 0 ? (
-  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-    <div
-      role="group"
-      aria-label="Feed scope"
-      className="inline-flex items-center rounded-lg border border-line p-1"
-    >
-      <button
-        type="button"
-        onClick={() => setShowAllFeed(false)}
-        aria-pressed={!showAllFeed}
-        className={cx(
-          "rounded-md px-4 py-2 text-sm font-medium transition-colors",
-          !showAllFeed
-            ? "bg-raised text-ink"
-            : "text-ink-3 hover:text-ink"
-        )}
-      >
-        My modules
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setShowAllFeed(true)}
-        aria-pressed={showAllFeed}
-        className={cx(
-          "rounded-md px-4 py-2 text-sm font-medium transition-colors",
-          showAllFeed
-            ? "bg-raised text-ink"
-            : "text-ink-3 hover:text-ink"
-        )}
-      >
-        All Nahj
-      </button>
-    </div>
-
-    <span className="text-xs text-ink-3">
-      {showAllFeed
-        ? "Exploring the wider student community"
-        : `${selectedModuleIds.length} selected modules`}
-    </span>
-  </div>
-) : (
-  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-    <p className="text-sm text-ink-3">
-      Explore academic modules to personalize your homepage.
-    </p>
-
-    <Link
-      to="/modules"
-      className="text-sm font-medium text-brand-strong hover:underline"
-    >
-      Explore modules
-    </Link>
-  </div>
-)}
 
       <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0">
@@ -357,35 +333,92 @@ const base = {
             isApplying={isLoading}
           />
 
-          <div className="mt-8 flex items-center justify-between gap-4 border-b border-line">
-            <div role="group" aria-label="Show" className="-mb-px flex gap-5">
-              {kindTabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setKind(tab.id)}
-                  aria-pressed={kind === tab.id}
-                  className={cx(
-                    "h-11 border-b-2 text-sm font-medium transition-colors",
-                    kind === tab.id
-                      ? "border-brand text-ink"
-                      : "border-transparent text-ink-3 hover:text-ink-2",
-                  )}
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-x-5 border-b border-line">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-6">
+              {/* Feed scope */}
+              {selectedModuleIds.length > 0 ? (
+                <div
+                  role="group"
+                  aria-label="Feed scope"
+                  className="flex items-center gap-5"
                 >
-                  {tab.label}
-                </button>
-              ))}
+                  {[
+                    { label: "My modules", value: false },
+                    { label: "All Nahj", value: true },
+                  ].map((tab) => (
+                    <button
+                      key={tab.label}
+                      type="button"
+                      onClick={() => setShowAllFeed(tab.value)}
+                      aria-pressed={showAllFeed === tab.value}
+                      className={cx(
+                        "h-11 border-b-2 text-sm font-medium transition-colors",
+                        showAllFeed === tab.value
+                          ? "border-brand text-ink"
+                          : "border-transparent text-ink-3 hover:text-ink",
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <Link
+                  to="/modules"
+                  className="inline-flex h-11 items-center text-sm font-medium text-brand-strong hover:text-ink"
+                >
+                  Explore modules
+                </Link>
+              )}
+
+              {/* Separator */}
+              <span
+                aria-hidden="true"
+                className="hidden h-5 w-px bg-line sm:block"
+              />
+
+              {/* Content type */}
+              <div
+                role="group"
+                aria-label="Content type"
+                className="flex items-center gap-5"
+              >
+                {kindTabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setKind(tab.id)}
+                    aria-pressed={kind === tab.id}
+                    className={cx(
+                      "h-11 border-b-2 text-sm font-medium transition-colors",
+                      kind === tab.id
+                        ? "border-brand text-ink"
+                        : "border-transparent text-ink-3 hover:text-ink",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
             {!isLoading && !errorMessage && (
-              <span className="text-xs tabular-nums text-ink-3">
-                {pagination.questions.total + pagination.resources.total} total
+              <span className="py-3 text-xs tabular-nums text-ink-3">
+                {pagination.questions.total + pagination.resources.total} items
               </span>
             )}
           </div>
 
           {partialError && (
-            <p role="status" className="mt-4 flex items-start gap-2 text-sm text-warning">
-              <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <p
+              role="status"
+              className="mt-4 flex items-start gap-2 text-sm text-warning"
+            >
+              <TriangleAlert
+                size={16}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
               {partialError}
             </p>
           )}
@@ -410,7 +443,11 @@ const base = {
           {!isLoading && !errorMessage && visibleItems.length === 0 && (
             <EmptyState
               icon={SearchX}
-              title={hasActiveFilters ? "Nothing matches those filters" : "Nothing here yet"}
+              title={
+                hasActiveFilters
+                  ? "Nothing matches those filters"
+                  : "Nothing here yet"
+              }
               description={
                 hasActiveFilters
                   ? "Try a broader search or clear the filters."
@@ -418,7 +455,9 @@ const base = {
               }
               action={
                 hasActiveFilters ? (
-                  <Button onClick={handleClearFeedFilters}>Clear filters</Button>
+                  <Button onClick={handleClearFeedFilters}>
+                    Clear filters
+                  </Button>
                 ) : undefined
               }
             />
@@ -445,7 +484,12 @@ const base = {
 
           {!isLoading && !errorMessage && hasMore && (
             <div className="border-t border-line pt-6">
-              <Button variant="secondary" onClick={handleLoadMore} loading={isLoadingMore} className="w-full">
+              <Button
+                variant="secondary"
+                onClick={handleLoadMore}
+                loading={isLoadingMore}
+                className="w-full"
+              >
                 {isLoadingMore ? "Loading" : "Load more"}
               </Button>
             </div>

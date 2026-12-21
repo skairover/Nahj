@@ -24,10 +24,6 @@ const selectFilters = [
   },
 ];
 
-/**
- * Search box with an expandable filter panel. Shared by the Home feed and the
- * other browse pages. Filters are applied on submit, not on every keystroke.
- */
 export default function FeedControls({
   values = { q: "", university: "", faculty: "", semester: "", module: "" },
   onChange,
@@ -41,8 +37,8 @@ export default function FeedControls({
   const hasDraftValues = Object.values(values || {}).some((value) =>
     String(value || "").trim(),
   );
-  const activeCount = ["university", "faculty", "semester", "module"].filter((key) =>
-    String(values?.[key] || "").trim(),
+  const activeCount = ["university", "faculty", "semester", "module"].filter(
+    (key) => String(values?.[key] || "").trim(),
   ).length;
 
   return (
@@ -87,7 +83,10 @@ export default function FeedControls({
       </div>
 
       {isOpen && (
-        <div id="feed-filters" className="rounded-md border border-line bg-surface p-4">
+        <div
+          id="feed-filters"
+          className="rounded-md border border-line bg-surface p-4"
+        >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {selectFilters.map((filter) => (
               <Field key={filter.key} label={filter.label}>
@@ -122,12 +121,22 @@ export default function FeedControls({
             </p>
             <div className="flex items-center justify-end gap-2">
               {(hasActiveFilters || hasDraftValues) && (
-                <Button variant="ghost" size="sm" onClick={onClear} disabled={isApplying}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onClear}
+                  disabled={isApplying}
+                >
                   <RotateCcw size={14} aria-hidden="true" />
                   Clear
                 </Button>
               )}
-              <Button type="submit" variant="secondary" size="sm" disabled={isApplying}>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                disabled={isApplying}
+              >
                 Apply filters
               </Button>
             </div>

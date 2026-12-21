@@ -1,9 +1,5 @@
 import { cx } from "./cx";
 
-/**
- * Title block shared by every page: a serif title, one line of context and
- * the page's primary actions on the right.
- */
 export default function PageHeader({ title, description, actions, className, children }) {
   return (
     <header className={cx("mb-6 sm:mb-8", className)}>
