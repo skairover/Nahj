@@ -314,13 +314,6 @@ export default function ModulePage() {
     );
   }
 
-  const details = [
-    module.university,
-    module.faculty,
-    module.department,
-    module.program,
-  ].filter(Boolean);
-
   const academicDetails = [
     `Year ${module.academicYear}`,
     module.semester,
@@ -334,40 +327,33 @@ export default function ModulePage() {
         ? questionPagination
         : null;
 
-  const activeCount =
-    activeTab === "overview"
-      ? resourcePagination.total + questionPagination.total
-      : activeTab === "resources"
-        ? resourcePagination.total
-        : questionPagination.total;
-
   return (
     <PageContainer>
       <PageHeader
         title={module.name}
         description={academicDetails.join(" · ")}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setIsQuestionOpen(true)}>
+          <div className="flex w-full flex-col items-stretch gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setIsQuestionOpen(true)}
+              className="w-full justify-center"
+            >
               <Plus size={16} />
               Ask question
             </Button>
 
-            <Button variant="primary" onClick={() => setIsUploadOpen(true)}>
+            <Button
+              variant="primary"
+              onClick={() => setIsUploadOpen(true)}
+              className="w-full justify-center"
+            >
               <FilePlus2 size={16} />
               Upload resource
             </Button>
           </div>
         }
       />
-
-      {details.length > 0 && (
-        <div className="mb-6 flex flex-wrap gap-x-4 gap-y-2 border-b border-line pb-5 text-sm text-ink-3">
-          {details.map((detail, index) => (
-            <span key={`${detail}-${index}`}>{detail}</span>
-          ))}
-        </div>
-      )}
 
       <div
         role="tablist"
@@ -425,29 +411,12 @@ export default function ModulePage() {
       </div>
 
       <div className="mt-5">
-        <p aria-live="polite" className="mb-4 text-xs text-ink-3">
-          {activeTab === "overview"
-            ? `${activeCount} items in this module`
-            : `${activeCount} ${
-                activeTab === "resources"
-                  ? activeCount === 1
-                    ? "resource"
-                    : "resources"
-                  : activeCount === 1
-                    ? "question"
-                    : "questions"
-              }`}
-        </p>
-
         {activeTab === "overview" && (
           <section>
             <div className="mb-5">
               <h2 className="text-base font-semibold text-ink">
                 Recent activity
               </h2>
-              <p className="mt-1 text-sm text-ink-3">
-                The latest resources and discussions in this module.
-              </p>
             </div>
 
             {recentActivity.length === 0 ? (
