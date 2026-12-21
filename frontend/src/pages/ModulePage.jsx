@@ -7,6 +7,7 @@ import {
   TriangleAlert,
   FilePlus2,
   Plus,
+  ChevronRight
 } from "lucide-react";
 
 import api from "../api/api";
@@ -22,6 +23,17 @@ import ResourceCard from "../components/resources/ResourceCard";
 import QuestionCard from "../components/questions/QuestionCard";
 import ResourceUploadModal from "../components/resources/ResourceUploadModal";
 import CreateQuestionModal from "../components/questions/CreateQuestionModal";
+
+function formatActivityDate(value) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Recently";
+
+  return date.toLocaleDateString([], {
+    day: "numeric",
+    month: "short",
+  });
+}
 
 export default function ModulePage() {
   const { id } = useParams();
@@ -410,54 +422,108 @@ export default function ModulePage() {
       </div>
 
       <div className="mt-5">
-        {activeTab === "overview" && (
-          <section>
-            <div className="mb-5">
-              <h2 className="text-base font-semibold text-ink">
-                Recent activity
-              </h2>
-            </div>
+{activeTab === "overview" && (
+  <section>
+    <h2 className="mb-4 text-base font-semibold text-ink">
+      Recent activity
+    </h2>
 
-            {recentActivity.length === 0 ? (
-              <EmptyState
-                icon={BookOpen}
-                title="This module is getting started"
-                description="Share the first resource or start a discussion with other students."
-              />
-            ) : (
-              <ul className="divide-y divide-line">
-                {recentActivity.map((item) => (
-                  <li key={item.id}>
-                    {item.kind === "resource" ? (
-                      <ResourceCard
-                        resource={item.data}
-                        currentUserId={currentUserId}
-                        onBookmarkChange={handleBookmarkChange}
-                        onDeleted={handleResourceDeleted}
-                        showLike
-                      />
-                    ) : (
-                      <QuestionCard
-                        question={item.data}
-                        currentUserId={currentUserId}
-                        onUpdated={(updatedQuestion) => {
-                          setQuestions((current) =>
-                            current.map((question) =>
-                              question._id === updatedQuestion._id
-                                ? updatedQuestion
-                                : question,
-                            ),
-                          );
-                        }}
-                        onDeleted={handleQuestionDeleted}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
+    {recentActivity.length === 0 ? (
+      <EmptyState
+        icon={BookOpen}
+        title="This module is getting started"
+        description="Share the first resource or start a discussion with other students."
+      />
+    ) : (
+      <ul className="divide-y divide-line border-y border-line">
+        {recentActivity.map((item) => {
+          const author = item.data.author || {};
+
+          if (item.kind === "resource") {
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("resources")}
+                  className="group flex w-full items-center gap-3 py-4 text-left transition-colors hover:bg-raised/40"
+                >
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-raised text-ink-2">
+                    <BookOpen size={19} />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-strong">
+                        {item.data.type || "Resource"}
+                      </span>
+
+                      <span className="text-xs text-ink-3">
+                        {formatActivityDate(item.createdAt)}
+                      </span>
+                    </div>
+
+                    <h3 className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
+                      {item.data.title}
+                    </h3>
+
+                    <p className="mt-1 truncate text-xs text-ink-3">
+                      Shared by {author.name || "Nahj student"}
+                    </p>
+                  </div>
+
+                  <ChevronRight
+                    size={17}
+                    className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5"
+                  />
+                </button>
+              </li>
+            );
+          }
+
+          return (
+            <li key={item.id}>
+              <Link
+                to={`/questions/${item.data._id}`}
+                className="group flex items-center gap-3 py-4 transition-colors hover:bg-raised/40"
+              >
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-raised text-ink-2">
+                  <MessageCircleQuestion size={19} />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-strong">
+                      Question
+                    </span>
+
+                    <span className="text-xs text-ink-3">
+                      {formatActivityDate(item.createdAt)}
+                    </span>
+                  </div>
+
+                  <h3 className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
+                    {item.data.title}
+                  </h3>
+
+                  <p className="mt-1 truncate text-xs text-ink-3">
+                    {author.name || "Nahj student"}
+                    {" · "}
+                    {item.data.answersCount || 0} answers
+                  </p>
+                </div>
+
+                <ChevronRight
+                  size={17}
+                  className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </section>
+)}
 
         {activeTab === "resources" && (
           <>
