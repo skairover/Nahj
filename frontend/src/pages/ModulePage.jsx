@@ -7,7 +7,7 @@ import {
   TriangleAlert,
   FilePlus2,
   Plus,
-  ChevronRight
+  ChevronRight,
 } from "lucide-react";
 
 import api from "../api/api";
@@ -18,11 +18,14 @@ import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
 import EmptyState from "../components/ui/EmptyState";
 import { SkeletonRows } from "../components/ui/Loading";
+import { cx } from "../components/ui/cx";
 
 import ResourceCard from "../components/resources/ResourceCard";
 import QuestionCard from "../components/questions/QuestionCard";
 import ResourceUploadModal from "../components/resources/ResourceUploadModal";
 import CreateQuestionModal from "../components/questions/CreateQuestionModal";
+
+import toast from "react-hot-toast";
 
 function formatActivityDate(value) {
   const date = new Date(value);
@@ -37,7 +40,7 @@ function formatActivityDate(value) {
 
 export default function ModulePage() {
   const { id } = useParams();
-  const { user } = useCurrentUser();
+  const { user, setUser } = useCurrentUser();
 
   const [module, setModule] = useState(null);
   const [resources, setResources] = useState([]);
@@ -66,6 +69,41 @@ export default function ModulePage() {
   const [isQuestionOpen, setIsQuestionOpen] = useState(false);
 
   const currentUserId = user?._id || null;
+
+  const [isUpdatingModule, setIsUpdatingModule] = useState(false);
+
+  const isModuleSelected = (user?.selectedModules || []).some(
+    (selected) => String(selected?._id || selected) === String(module?._id),
+  );
+
+  const handleToggleMyModule = async () => {
+    if (!module || isUpdatingModule) return;
+
+    setIsUpdatingModule(true);
+
+    try {
+      const { data } = isModuleSelected
+        ? await api.delete(`/api/users/me/modules/${module._id}`)
+        : await api.post(`/api/users/me/modules/${module._id}`);
+
+      setUser((currentUser) =>
+        currentUser
+          ? {
+              ...currentUser,
+              selectedModules: data.selectedModules || [],
+            }
+          : currentUser,
+      );
+
+      toast.success(data.message);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Could not update your modules.",
+      );
+    } finally {
+      setIsUpdatingModule(false);
+    }
+  };
 
   const recentActivity = [
     ...resources.map((resource) => ({
@@ -346,24 +384,52 @@ export default function ModulePage() {
         description={academicDetails.join(" · ")}
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:max-w-md">
-        <Button
-          variant="secondary"
-          onClick={() => setIsQuestionOpen(true)}
-          className="w-full justify-center"
+      <div className="mb-6 space-y-3 sm:max-w-md">
+        {/* Module selection */}
+        <button
+          type="button"
+          onClick={handleToggleMyModule}
+          disabled={isUpdatingModule}
+          aria-pressed={isModuleSelected}
+          className={cx(
+            "flex w-full items-center justify-center gap-2 rounded-md border px-4 py-3 text-sm font-medium transition-colors disabled:opacity-60",
+            isModuleSelected
+              ? "border-line bg-raised text-ink-2 hover:border-danger hover:text-danger"
+              : "border-brand bg-brand text-brand-ink hover:opacity-90",
+          )}
         >
-          <Plus size={16} />
-          Ask question
-        </Button>
+          {isUpdatingModule ? (
+            "Updating..."
+          ) : isModuleSelected ? (
+            "Remove from my modules"
+          ) : (
+            <>
+              <Plus size={16} />
+              Add to my modules
+            </>
+          )}
+        </button>
 
-        <Button
-          variant="primary"
-          onClick={() => setIsUploadOpen(true)}
-          className="w-full justify-center"
-        >
-          <FilePlus2 size={16} />
-          Upload resource
-        </Button>
+        {/* Module actions */}
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => setIsQuestionOpen(true)}
+            className="w-full justify-center"
+          >
+            <Plus size={16} />
+            Ask question
+          </Button>
+
+          <Button
+            variant="primary"
+            onClick={() => setIsUploadOpen(true)}
+            className="w-full justify-center"
+          >
+            <FilePlus2 size={16} />
+            Upload resource
+          </Button>
+        </div>
       </div>
 
       <div
@@ -422,108 +488,108 @@ export default function ModulePage() {
       </div>
 
       <div className="mt-5">
-{activeTab === "overview" && (
-  <section>
-    <h2 className="mb-4 text-base font-semibold text-ink">
-      Recent activity
-    </h2>
+        {activeTab === "overview" && (
+          <section>
+            <h2 className="mb-4 text-base font-semibold text-ink">
+              Recent activity
+            </h2>
 
-    {recentActivity.length === 0 ? (
-      <EmptyState
-        icon={BookOpen}
-        title="This module is getting started"
-        description="Share the first resource or start a discussion with other students."
-      />
-    ) : (
-      <ul className="divide-y divide-line border-y border-line">
-        {recentActivity.map((item) => {
-          const author = item.data.author || {};
+            {recentActivity.length === 0 ? (
+              <EmptyState
+                icon={BookOpen}
+                title="This module is getting started"
+                description="Share the first resource or start a discussion with other students."
+              />
+            ) : (
+              <ul className="divide-y divide-line border-y border-line">
+                {recentActivity.map((item) => {
+                  const author = item.data.author || {};
 
-          if (item.kind === "resource") {
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("resources")}
-                  className="group flex w-full items-center gap-3 py-4 text-left transition-colors hover:bg-raised/40"
-                >
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-raised text-ink-2">
-                    <BookOpen size={19} />
-                  </div>
+                  if (item.kind === "resource") {
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("resources")}
+                          className="group flex w-full items-center gap-3 py-4 text-left transition-colors hover:bg-raised/40"
+                        >
+                          <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-raised text-ink-2">
+                            <BookOpen size={19} />
+                          </div>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-strong">
-                        {item.data.type || "Resource"}
-                      </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1 flex flex-wrap items-center gap-2">
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-strong">
+                                {item.data.type || "Resource"}
+                              </span>
 
-                      <span className="text-xs text-ink-3">
-                        {formatActivityDate(item.createdAt)}
-                      </span>
-                    </div>
+                              <span className="text-xs text-ink-3">
+                                {formatActivityDate(item.createdAt)}
+                              </span>
+                            </div>
 
-                    <h3 className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
-                      {item.data.title}
-                    </h3>
+                            <h3 className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
+                              {item.data.title}
+                            </h3>
 
-                    <p className="mt-1 truncate text-xs text-ink-3">
-                      Shared by {author.name || "Nahj student"}
-                    </p>
-                  </div>
+                            <p className="mt-1 truncate text-xs text-ink-3">
+                              Shared by {author.name || "Nahj student"}
+                            </p>
+                          </div>
 
-                  <ChevronRight
-                    size={17}
-                    className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5"
-                  />
-                </button>
-              </li>
-            );
-          }
+                          <ChevronRight
+                            size={17}
+                            className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5"
+                          />
+                        </button>
+                      </li>
+                    );
+                  }
 
-          return (
-            <li key={item.id}>
-              <Link
-                to={`/questions/${item.data._id}`}
-                className="group flex items-center gap-3 py-4 transition-colors hover:bg-raised/40"
-              >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-raised text-ink-2">
-                  <MessageCircleQuestion size={19} />
-                </div>
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        to={`/questions/${item.data._id}`}
+                        className="group flex items-center gap-3 py-4 transition-colors hover:bg-raised/40"
+                      >
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-raised text-ink-2">
+                          <MessageCircleQuestion size={19} />
+                        </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-strong">
-                      Question
-                    </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-1 flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-strong">
+                              Question
+                            </span>
 
-                    <span className="text-xs text-ink-3">
-                      {formatActivityDate(item.createdAt)}
-                    </span>
-                  </div>
+                            <span className="text-xs text-ink-3">
+                              {formatActivityDate(item.createdAt)}
+                            </span>
+                          </div>
 
-                  <h3 className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
-                    {item.data.title}
-                  </h3>
+                          <h3 className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
+                            {item.data.title}
+                          </h3>
 
-                  <p className="mt-1 truncate text-xs text-ink-3">
-                    {author.name || "Nahj student"}
-                    {" · "}
-                    {item.data.answersCount || 0} answers
-                  </p>
-                </div>
+                          <p className="mt-1 truncate text-xs text-ink-3">
+                            {author.name || "Nahj student"}
+                            {" · "}
+                            {item.data.answersCount || 0} answers
+                          </p>
+                        </div>
 
-                <ChevronRight
-                  size={17}
-                  className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5"
-                />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    )}
-  </section>
-)}
+                        <ChevronRight
+                          size={17}
+                          className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5"
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
 
         {activeTab === "resources" && (
           <>
