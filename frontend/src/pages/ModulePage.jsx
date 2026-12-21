@@ -8,6 +8,7 @@ import {
   FilePlus2,
   Plus,
   ChevronRight,
+  GraduationCap,
 } from "lucide-react";
 
 import api from "../api/api";
@@ -556,6 +557,20 @@ export default function ModulePage() {
             {module.questionsCount ?? 0}
           </span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "students"}
+          onClick={() => setActiveTab("students")}
+          className={`-mb-px flex items-center gap-2 border-b-2 py-3 text-sm font-medium transition-colors ${
+            activeTab === "students"
+              ? "border-brand text-ink"
+              : "border-transparent text-ink-3 hover:text-ink-2"
+          }`}
+        >
+          Students
+          <span className="text-xs text-ink-3">{studentsCount}</span>
+        </button>
       </div>
 
       <div className="mt-5">
@@ -659,73 +674,7 @@ export default function ModulePage() {
                 })}
               </ul>
             )}
-            <section className="mt-10 border-t border-line pt-6">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-semibold text-ink">
-                  Students in this module
-                </h2>
 
-                <span className="text-xs tabular-nums text-ink-3">
-                  {studentsCount}
-                </span>
-              </div>
-
-              {students.length === 0 ? (
-                <p className="py-4 text-sm text-ink-3">
-                  No students have added this module to their study lists yet.
-                </p>
-              ) : (
-                <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-                  {students.map((student) => (
-                    <li key={student._id} className="border-b border-line">
-                      <Link
-                        to={`/profile/${student._id}`}
-                        className="group flex min-w-0 items-center gap-3 py-3 transition-colors hover:bg-raised/40"
-                      >
-                        <Avatar
-                          name={student.name || "Nahj student"}
-                          avatar={student.avatar}
-                          size={36}
-                        />
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
-                            {student.name}
-                          </p>
-
-                          <p className="truncate text-xs text-ink-3">
-                            {student.username
-                              ? `@${student.username}`
-                              : "Nahj student"}
-                          </p>
-                        </div>
-
-                        <span className="text-xs text-ink-3 transition-transform group-hover:translate-x-0.5">
-                          View profile →
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {studentsCount > students.length && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-ink-3">
-                    Showing {students.length} of {studentsCount} students
-                  </p>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={loadMoreStudents}
-                    loading={isLoadingMoreStudents}
-                  >
-                    View more students
-                  </Button>
-                </div>
-              )}
-            </section>
           </section>
         )}
 
@@ -786,6 +735,62 @@ export default function ModulePage() {
               </ul>
             )}
           </>
+        )}
+        {activeTab === "students" && (
+          <section>
+            <h2 className="mb-5 text-base font-semibold text-ink">
+              Students studying this module
+            </h2>
+
+            {students.length === 0 ? (
+              <EmptyState
+                icon={GraduationCap}
+                title="No classmates yet"
+                description="Students who add this module will appear here."
+              />
+            ) : (
+              <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+                {students.map((student) => (
+                  <li key={student._id} className="border-b border-line">
+                    <Link
+                      to={`/profile/${student._id}`}
+                      className="group flex items-center gap-3 py-4"
+                    >
+                      <Avatar
+                        name={student.name || "Nahj student"}
+                        avatar={student.avatar}
+                        size={40}
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
+                          {student.name}
+                        </p>
+                        <p className="truncate text-xs text-ink-3">
+                          {student.username
+                            ? `@${student.username}`
+                            : "Nahj student"}
+                        </p>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {studentsCount > students.length && (
+              <div className="mt-5">
+                <Button
+                  variant="secondary"
+                  onClick={loadMoreStudents}
+                  loading={isLoadingMoreStudents}
+                  className="w-full"
+                >
+                  View more students
+                </Button>
+              </div>
+            )}
+          </section>
         )}
 
         {activePagination && activePagination.page < activePagination.pages && (
