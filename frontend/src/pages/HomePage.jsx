@@ -79,7 +79,7 @@ function greeting(name) {
 }
 
 const kindTabs = [
-  { id: "all", label: "Everything" },
+  { id: "all", label: "All" },
   { id: "question", label: "Questions" },
   { id: "resource", label: "Resources" },
 ];
@@ -333,81 +333,78 @@ export default function HomePage() {
             isApplying={isLoading}
           />
 
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-x-5 border-b border-line">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-6">
-              {/* Feed scope */}
-              {selectedModuleIds.length > 0 ? (
-                <div
-                  role="group"
-                  aria-label="Feed scope"
-                  className="flex items-center gap-5"
-                >
-                  {[
-                    { label: "My modules", value: false },
-                    { label: "All Nahj", value: true },
-                  ].map((tab) => (
-                    <button
-                      key={tab.label}
-                      type="button"
-                      onClick={() => setShowAllFeed(tab.value)}
-                      aria-pressed={showAllFeed === tab.value}
-                      className={cx(
-                        "h-11 border-b-2 text-sm font-medium transition-colors",
-                        showAllFeed === tab.value
-                          ? "border-brand text-ink"
-                          : "border-transparent text-ink-3 hover:text-ink",
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <Link
-                  to="/modules"
-                  className="inline-flex h-11 items-center text-sm font-medium text-brand-strong hover:text-ink"
-                >
-                  Explore modules
-                </Link>
+ <div className="mt-7 -mx-4 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0 scrollbar-none [&::-webkit-scrollbar]:hidden">
+  <div className="flex min-w-max flex-nowrap items-center gap-5 sm:w-full sm:justify-between">
+    <div className="flex shrink-0 flex-nowrap items-center gap-5">
+
+      {/* Feed scope */}
+      {selectedModuleIds.length > 0 ? (
+        <div
+          role="group"
+          aria-label="Feed scope"
+          className="flex shrink-0 flex-nowrap items-center gap-4"
+        >
+          {[
+            { label: "Following", value: false },
+            { label: "Nahj", value: true },
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              onClick={() => setShowAllFeed(tab.value)}
+              aria-pressed={showAllFeed === tab.value}
+              className={cx(
+                "h-11 whitespace-nowrap border-b-2 text-base font-medium transition-colors",
+                showAllFeed === tab.value
+                  ? "border-brand text-ink"
+                  : "border-transparent text-ink-3 hover:text-ink"
               )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Link
+          to="/modules"
+          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium text-brand-strong"
+        >
+          Explore modules
+        </Link>
+      )}
 
-              {/* Separator */}
-              <span
-                aria-hidden="true"
-                className="hidden h-5 w-px bg-line sm:block"
-              />
+      <span className=" h-5 w-px shrink-0 bg-neutral-500/20 " />
 
-              {/* Content type */}
-              <div
-                role="group"
-                aria-label="Content type"
-                className="flex items-center gap-5"
-              >
-                {kindTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setKind(tab.id)}
-                    aria-pressed={kind === tab.id}
-                    className={cx(
-                      "h-11 border-b-2 text-sm font-medium transition-colors",
-                      kind === tab.id
-                        ? "border-brand text-ink"
-                        : "border-transparent text-ink-3 hover:text-ink",
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {!isLoading && !errorMessage && (
-              <span className="py-3 text-xs tabular-nums text-ink-3">
-                {pagination.questions.total + pagination.resources.total} items
-              </span>
+      {/* Content type */}
+      <div
+        role="group"
+        aria-label="Content type"
+        className="flex shrink-0 flex-nowrap items-center gap-4"
+      >
+        {kindTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setKind(tab.id)}
+            aria-pressed={kind === tab.id}
+            className={cx(
+              "h-11 whitespace-nowrap border-b-2 text-base font-medium transition-colors",
+              kind === tab.id
+                ? "border-brand text-ink"
+                : "border-transparent text-ink-3 hover:text-ink"
             )}
-          </div>
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <span className="hidden shrink-0 py-3 text-xs tabular-nums text-ink-3 sm:block">
+      {pagination.questions.total + pagination.resources.total} items
+    </span>
+  </div>
+</div>
 
           {partialError && (
             <p
