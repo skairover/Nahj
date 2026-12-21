@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import Module from "../models/Module.js";
 import Resource from "../models/Resource.js";
 import Question from "../models/Question.js";
+import User from "../models/User.js";
+import Follow from "../models/Follow.js";
 
 function cleanText(value, maxLength = 150) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
@@ -312,6 +314,87 @@ export async function getModuleOptions(req, res) {
 
     return res.status(500).json({
       message: "Failed to retrieve module options",
+    });
+  }
+}
+
+// GET /api/modules/:id/students
+export async function getModuleStudents(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid module ID",
+      });
+    }
+
+    const moduleExists = await Module.exists({
+      _id: id,
+      isActive: true,
+    });
+
+    if (!moduleExists) {
+      return res.status(404).json({
+        message: "Module not found",
+      });
+    }
+
+    // Find students whom the current user follows.
+    const followedUserIds = await Follow.distinct("following", {
+      follower: req.user.userId,
+      status: "accepted",
+    });
+
+    // The current user can always see their own profile.
+    const visibleUserIds = [
+      ...followedUserIds,
+      new mongoose.Types.ObjectId(req.user.userId),
+    ];
+
+    const filter = {
+      selectedModules: id,
+      $or: [
+        { profileVisibility: { $ne: "followers" } },
+        { _id: { $in: visibleUserIds } },
+      ],
+    };
+
+    const page = Math.max(
+      1,
+      Number.parseInt(req.query.page, 10) || 1
+    );
+
+    const limit = Math.min(
+      30,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 12)
+    );
+
+    const [students, total] = await Promise.all([
+      User.find(filter)
+        .select("name username avatar color")
+        .sort({ name: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+
+      User.countDocuments(filter),
+    ]);
+
+    return res.json({
+      students,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    console.error("Get module students error:", error);
+
+    return res.status(500).json({
+      message: "Failed to retrieve module students",
     });
   }
 }

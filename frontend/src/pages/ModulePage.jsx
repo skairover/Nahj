@@ -24,6 +24,7 @@ import ResourceCard from "../components/resources/ResourceCard";
 import QuestionCard from "../components/questions/QuestionCard";
 import ResourceUploadModal from "../components/resources/ResourceUploadModal";
 import CreateQuestionModal from "../components/questions/CreateQuestionModal";
+import Avatar from "../components/chat/components/Avatar";
 
 import toast from "react-hot-toast";
 
@@ -45,6 +46,15 @@ export default function ModulePage() {
   const [module, setModule] = useState(null);
   const [resources, setResources] = useState([]);
   const [questions, setQuestions] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [studentsCount, setStudentsCount] = useState(0);
+  const [studentsPagination, setStudentsPagination] = useState({
+    page: 1,
+    pages: 1,
+    total: 0,
+  });
+
+  const [isLoadingMoreStudents, setIsLoadingMoreStudents] = useState(false);
 
   const [activeTab, setActiveTab] = useState("overview");
 
@@ -133,28 +143,44 @@ export default function ModulePage() {
       setErrorMessage("");
 
       try {
-        const [moduleResponse, resourceResponse, questionResponse] =
-          await Promise.all([
-            api.get(`/api/modules/${id}`),
+        const [
+          moduleResponse,
+          resourceResponse,
+          questionResponse,
+          studentsResponse,
+        ] = await Promise.all([
+          api.get(`/api/modules/${id}`),
 
-            api.get("/api/resources", {
-              params: {
-                moduleId: id,
-                page: 1,
-                limit: 12,
-                sort: "newest",
-              },
-            }),
+          api.get("/api/resources", {
+            params: {
+              moduleId: id,
+              page: 1,
+              limit: 12,
+              sort: "newest",
+            },
+          }),
 
-            api.get("/api/questions", {
+          api.get("/api/questions", {
+            params: {
+              moduleId: id,
+              page: 1,
+              limit: 12,
+              sort: "popular",
+            },
+          }),
+
+          api
+            .get(`/api/modules/${id}/students`, {
               params: {
-                moduleId: id,
                 page: 1,
-                limit: 12,
-                sort: "popular",
+                limit: 8,
               },
+            })
+            .catch((error) => {
+              console.warn("Could not load module students:", error);
+              return null;
             }),
-          ]);
+        ]);
 
         if (cancelled) return;
 
@@ -170,6 +196,16 @@ export default function ModulePage() {
         );
 
         setQuestions(questionResponse.data.questions || []);
+        setStudents(studentsResponse?.data.students || []);
+
+        setStudentsCount(studentsResponse?.data.pagination?.total || 0);
+        setStudentsPagination(
+          studentsResponse?.data.pagination || {
+            page: 1,
+            pages: 1,
+            total: 0,
+          },
+        );
         setQuestionPagination(
           questionResponse.data.pagination || {
             page: 1,
@@ -248,6 +284,41 @@ export default function ModulePage() {
       );
     } finally {
       setIsLoadingMore(false);
+    }
+  };
+
+  const loadMoreStudents = async () => {
+    if (
+      isLoadingMoreStudents ||
+      studentsPagination.page >= studentsPagination.pages
+    ) {
+      return;
+    }
+
+    setIsLoadingMoreStudents(true);
+
+    try {
+      const { data } = await api.get(`/api/modules/${id}/students`, {
+        params: {
+          page: studentsPagination.page + 1,
+          limit: 8,
+        },
+      });
+
+      setStudents((current) => [
+        ...current,
+        ...(data.students || []).filter(
+          (student) =>
+            !current.some((existing) => existing._id === student._id),
+        ),
+      ]);
+
+      setStudentsCount(data.pagination?.total || 0);
+      setStudentsPagination(data.pagination || studentsPagination);
+    } catch (error) {
+      toast.error("Could not load more students.");
+    } finally {
+      setIsLoadingMoreStudents(false);
     }
   };
 
@@ -588,6 +659,73 @@ export default function ModulePage() {
                 })}
               </ul>
             )}
+            <section className="mt-10 border-t border-line pt-6">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-base font-semibold text-ink">
+                  Students in this module
+                </h2>
+
+                <span className="text-xs tabular-nums text-ink-3">
+                  {studentsCount}
+                </span>
+              </div>
+
+              {students.length === 0 ? (
+                <p className="py-4 text-sm text-ink-3">
+                  No students have added this module to their study lists yet.
+                </p>
+              ) : (
+                <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+                  {students.map((student) => (
+                    <li key={student._id} className="border-b border-line">
+                      <Link
+                        to={`/profile/${student._id}`}
+                        className="group flex min-w-0 items-center gap-3 py-3 transition-colors hover:bg-raised/40"
+                      >
+                        <Avatar
+                          name={student.name || "Nahj student"}
+                          avatar={student.avatar}
+                          size={36}
+                        />
+
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">
+                            {student.name}
+                          </p>
+
+                          <p className="truncate text-xs text-ink-3">
+                            {student.username
+                              ? `@${student.username}`
+                              : "Nahj student"}
+                          </p>
+                        </div>
+
+                        <span className="text-xs text-ink-3 transition-transform group-hover:translate-x-0.5">
+                          View profile →
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {studentsCount > students.length && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-ink-3">
+                    Showing {students.length} of {studentsCount} students
+                  </p>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={loadMoreStudents}
+                    loading={isLoadingMoreStudents}
+                  >
+                    View more students
+                  </Button>
+                </div>
+              )}
+            </section>
           </section>
         )}
 
