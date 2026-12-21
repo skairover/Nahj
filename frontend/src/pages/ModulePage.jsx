@@ -340,7 +340,7 @@ export default function ModulePage() {
               className="w-full justify-center"
             >
               <Plus size={16} />
-              Ask
+              Ask question
             </Button>
 
             <Button
@@ -349,7 +349,7 @@ export default function ModulePage() {
               className="w-full justify-center"
             >
               <FilePlus2 size={16} />
-              Upload
+              Upload resource
             </Button>
           </div>
         }
