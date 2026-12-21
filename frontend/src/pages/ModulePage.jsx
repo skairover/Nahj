@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -6,7 +5,7 @@ import {
   BookOpen,
   MessageCircleQuestion,
   TriangleAlert,
-    FilePlus2,
+  FilePlus2,
   Plus,
 } from "lucide-react";
 
@@ -32,7 +31,7 @@ export default function ModulePage() {
   const [resources, setResources] = useState([]);
   const [questions, setQuestions] = useState([]);
 
-  const [activeTab, setActiveTab] = useState("resources");
+  const [activeTab, setActiveTab] = useState("overview");
 
   const [resourcePagination, setResourcePagination] = useState({
     page: 1,
@@ -52,9 +51,29 @@ export default function ModulePage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-const [isQuestionOpen, setIsQuestionOpen] = useState(false);
+  const [isQuestionOpen, setIsQuestionOpen] = useState(false);
 
   const currentUserId = user?._id || null;
+
+  const recentActivity = [
+    ...resources.map((resource) => ({
+      id: `resource-${resource._id}`,
+      kind: "resource",
+      createdAt: resource.createdAt,
+      data: resource,
+    })),
+    ...questions.map((question) => ({
+      id: `question-${question._id}`,
+      kind: "question",
+      createdAt: question.createdAt,
+      data: question,
+    })),
+  ]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .slice(0, 6);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +116,7 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
             page: 1,
             pages: 1,
             total: 0,
-          }
+          },
         );
 
         setQuestions(questionResponse.data.questions || []);
@@ -106,19 +125,16 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
             page: 1,
             pages: 1,
             total: 0,
-          }
+          },
         );
       } catch (error) {
         if (cancelled) return;
 
-        console.error(
-          "Load module error:",
-          error.response?.data || error
-        );
+        console.error("Load module error:", error.response?.data || error);
 
         setErrorMessage(
           error.response?.data?.message ||
-            "Unable to load this module. Please try again."
+            "Unable to load this module. Please try again.",
         );
       } finally {
         if (!cancelled) {
@@ -137,9 +153,7 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
   const loadMore = async () => {
     const isResourceTab = activeTab === "resources";
 
-    const pagination = isResourceTab
-      ? resourcePagination
-      : questionPagination;
+    const pagination = isResourceTab ? resourcePagination : questionPagination;
 
     if (isLoadingMore || pagination.page >= pagination.pages) {
       return;
@@ -160,10 +174,7 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
           },
         });
 
-        setResources((current) => [
-          ...current,
-          ...(data.resources || []),
-        ]);
+        setResources((current) => [...current, ...(data.resources || [])]);
 
         setResourcePagination(data.pagination || pagination);
       } else {
@@ -176,17 +187,14 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
           },
         });
 
-        setQuestions((current) => [
-          ...current,
-          ...(data.questions || []),
-        ]);
+        setQuestions((current) => [...current, ...(data.questions || [])]);
 
         setQuestionPagination(data.pagination || pagination);
       }
     } catch (error) {
       console.error(
         "Load more module content error:",
-        error.response?.data || error
+        error.response?.data || error,
       );
     } finally {
       setIsLoadingMore(false);
@@ -196,16 +204,14 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
   const handleBookmarkChange = (resourceId, isBookmarked) => {
     setResources((current) =>
       current.map((resource) =>
-        resource._id === resourceId
-          ? { ...resource, isBookmarked }
-          : resource
-      )
+        resource._id === resourceId ? { ...resource, isBookmarked } : resource,
+      ),
     );
   };
 
   const handleResourceDeleted = (resourceId) => {
     setResources((current) =>
-      current.filter((resource) => resource._id !== resourceId)
+      current.filter((resource) => resource._id !== resourceId),
     );
 
     setResourcePagination((current) => ({
@@ -217,18 +223,15 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
       current
         ? {
             ...current,
-            resourcesCount: Math.max(
-              0,
-              (current.resourcesCount || 0) - 1
-            ),
+            resourcesCount: Math.max(0, (current.resourcesCount || 0) - 1),
           }
-        : current
+        : current,
     );
   };
 
   const handleQuestionDeleted = (questionId) => {
     setQuestions((current) =>
-      current.filter((question) => question._id !== questionId)
+      current.filter((question) => question._id !== questionId),
     );
 
     setQuestionPagination((current) => ({
@@ -240,52 +243,49 @@ const [isQuestionOpen, setIsQuestionOpen] = useState(false);
       current
         ? {
             ...current,
-            questionsCount: Math.max(
-              0,
-              (current.questionsCount || 0) - 1
-            ),
+            questionsCount: Math.max(0, (current.questionsCount || 0) - 1),
           }
-        : current
+        : current,
     );
   };
 
   const handleResourceUploaded = (resource) => {
-  setResources((current) => [
-    resource,
-    ...current.filter((item) => item._id !== resource._id),
-  ]);
+    setResources((current) => [
+      resource,
+      ...current.filter((item) => item._id !== resource._id),
+    ]);
 
-  setResourcePagination((current) => ({
-    ...current,
-    total: current.total + 1,
-  }));
+    setResourcePagination((current) => ({
+      ...current,
+      total: current.total + 1,
+    }));
 
-  setModule((current) => ({
-    ...current,
-    resourcesCount: (current.resourcesCount || 0) + 1,
-  }));
+    setModule((current) => ({
+      ...current,
+      resourcesCount: (current.resourcesCount || 0) + 1,
+    }));
 
-  setActiveTab("resources");
-};
+    setActiveTab("resources");
+  };
 
-const handleQuestionCreated = (question) => {
-  setQuestions((current) => [
-    question,
-    ...current.filter((item) => item._id !== question._id),
-  ]);
+  const handleQuestionCreated = (question) => {
+    setQuestions((current) => [
+      question,
+      ...current.filter((item) => item._id !== question._id),
+    ]);
 
-  setQuestionPagination((current) => ({
-    ...current,
-    total: current.total + 1,
-  }));
+    setQuestionPagination((current) => ({
+      ...current,
+      total: current.total + 1,
+    }));
 
-  setModule((current) => ({
-    ...current,
-    questionsCount: (current.questionsCount || 0) + 1,
-  }));
+    setModule((current) => ({
+      ...current,
+      questionsCount: (current.questionsCount || 0) + 1,
+    }));
 
-  setActiveTab("questions");
-};
+    setActiveTab("questions");
+  };
 
   if (isLoading && !module) {
     return (
@@ -302,15 +302,9 @@ const handleQuestionCreated = (question) => {
           icon={TriangleAlert}
           tone="error"
           title="Module unavailable"
-          description={
-            errorMessage || "This module could not be found."
-          }
+          description={errorMessage || "This module could not be found."}
           action={
-            <Button
-              as={Link}
-              to="/resources"
-              variant="secondary"
-            >
+            <Button as={Link} to="/resources" variant="secondary">
               <ArrowLeft size={16} />
               Back to Library
             </Button>
@@ -336,12 +330,16 @@ const handleQuestionCreated = (question) => {
   const activePagination =
     activeTab === "resources"
       ? resourcePagination
-      : questionPagination;
+      : activeTab === "questions"
+        ? questionPagination
+        : null;
 
   const activeCount =
-    activeTab === "resources"
-      ? resourcePagination.total
-      : questionPagination.total;
+    activeTab === "overview"
+      ? resourcePagination.total + questionPagination.total
+      : activeTab === "resources"
+        ? resourcePagination.total
+        : questionPagination.total;
 
   return (
     <PageContainer>
@@ -349,32 +347,24 @@ const handleQuestionCreated = (question) => {
         title={module.name}
         description={academicDetails.join(" · ")}
         actions={
-  <div className="flex flex-wrap gap-2">
-    <Button
-      variant="secondary"
-      onClick={() => setIsQuestionOpen(true)}
-    >
-      <Plus size={16} />
-      Ask question
-    </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setIsQuestionOpen(true)}>
+              <Plus size={16} />
+              Ask question
+            </Button>
 
-    <Button
-      variant="primary"
-      onClick={() => setIsUploadOpen(true)}
-    >
-      <FilePlus2 size={16} />
-      Upload resource
-    </Button>
-  </div>
-}
+            <Button variant="primary" onClick={() => setIsUploadOpen(true)}>
+              <FilePlus2 size={16} />
+              Upload resource
+            </Button>
+          </div>
+        }
       />
 
       {details.length > 0 && (
         <div className="mb-6 flex flex-wrap gap-x-4 gap-y-2 border-b border-line pb-5 text-sm text-ink-3">
           {details.map((detail, index) => (
-            <span key={`${detail}-${index}`}>
-              {detail}
-            </span>
+            <span key={`${detail}-${index}`}>{detail}</span>
           ))}
         </div>
       )}
@@ -384,6 +374,19 @@ const handleQuestionCreated = (question) => {
         aria-label="Module content"
         className="flex gap-6 border-b border-line"
       >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
+          onClick={() => setActiveTab("overview")}
+          className={`-mb-px border-b-2 py-3 text-sm font-medium transition-colors ${
+            activeTab === "overview"
+              ? "border-brand text-ink"
+              : "border-transparent text-ink-3 hover:text-ink-2"
+          }`}
+        >
+          Overview
+        </button>
         <button
           type="button"
           role="tab"
@@ -422,19 +425,71 @@ const handleQuestionCreated = (question) => {
       </div>
 
       <div className="mt-5">
-        <p
-          aria-live="polite"
-          className="mb-4 text-xs text-ink-3"
-        >
-          {activeCount}{" "}
-          {activeTab === "resources"
-            ? activeCount === 1
-              ? "resource"
-              : "resources"
-            : activeCount === 1
-              ? "question"
-              : "questions"}
+        <p aria-live="polite" className="mb-4 text-xs text-ink-3">
+          {activeTab === "overview"
+            ? `${activeCount} items in this module`
+            : `${activeCount} ${
+                activeTab === "resources"
+                  ? activeCount === 1
+                    ? "resource"
+                    : "resources"
+                  : activeCount === 1
+                    ? "question"
+                    : "questions"
+              }`}
         </p>
+
+        {activeTab === "overview" && (
+          <section>
+            <div className="mb-5">
+              <h2 className="text-base font-semibold text-ink">
+                Recent activity
+              </h2>
+              <p className="mt-1 text-sm text-ink-3">
+                The latest resources and discussions in this module.
+              </p>
+            </div>
+
+            {recentActivity.length === 0 ? (
+              <EmptyState
+                icon={BookOpen}
+                title="This module is getting started"
+                description="Share the first resource or start a discussion with other students."
+              />
+            ) : (
+              <ul className="divide-y divide-line">
+                {recentActivity.map((item) => (
+                  <li key={item.id}>
+                    {item.kind === "resource" ? (
+                      <ResourceCard
+                        resource={item.data}
+                        currentUserId={currentUserId}
+                        onBookmarkChange={handleBookmarkChange}
+                        onDeleted={handleResourceDeleted}
+                        showLike
+                      />
+                    ) : (
+                      <QuestionCard
+                        question={item.data}
+                        currentUserId={currentUserId}
+                        onUpdated={(updatedQuestion) => {
+                          setQuestions((current) =>
+                            current.map((question) =>
+                              question._id === updatedQuestion._id
+                                ? updatedQuestion
+                                : question,
+                            ),
+                          );
+                        }}
+                        onDeleted={handleQuestionDeleted}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {activeTab === "resources" && (
           <>
@@ -482,8 +537,8 @@ const handleQuestionCreated = (question) => {
                           current.map((item) =>
                             item._id === updatedQuestion._id
                               ? updatedQuestion
-                              : item
-                          )
+                              : item,
+                          ),
                         );
                       }}
                       onDeleted={handleQuestionDeleted}
@@ -495,7 +550,7 @@ const handleQuestionCreated = (question) => {
           </>
         )}
 
-        {activePagination.page < activePagination.pages && (
+        {activePagination && activePagination.page < activePagination.pages && (
           <div className="border-t border-line pt-6">
             <Button
               variant="secondary"
@@ -509,18 +564,18 @@ const handleQuestionCreated = (question) => {
         )}
       </div>
       <ResourceUploadModal
-  isOpen={isUploadOpen}
-  onClose={() => setIsUploadOpen(false)}
-  onUploaded={handleResourceUploaded}
-  selectedModule={module}
-/>
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        onUploaded={handleResourceUploaded}
+        selectedModule={module}
+      />
 
-<CreateQuestionModal
-  isOpen={isQuestionOpen}
-  onClose={() => setIsQuestionOpen(false)}
-  onCreated={handleQuestionCreated}
-  selectedModule={module}
-/>
+      <CreateQuestionModal
+        isOpen={isQuestionOpen}
+        onClose={() => setIsQuestionOpen(false)}
+        onCreated={handleQuestionCreated}
+        selectedModule={module}
+      />
     </PageContainer>
   );
 }
